@@ -1,4 +1,6 @@
 // Shapes cut from the 15 source drawings in assets/source.
+// Artwork (c) 2026 Yomal Karunanayake (Layout Supply). Not covered by the MIT licence:
+// free to use only to generate and show avatars. See LICENSE-ARTWORK.md.
 // Every path uses the same 1000 x 1000 canvas.
 
 export const base = {

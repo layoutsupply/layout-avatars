@@ -3,7 +3,7 @@
 Friendly, hand-drawn avatars for your app, generated from any string.
 The same seed always gives the same face, so you never need to store an image.
 
-Designed and built by Yomal Karunanayake for Layout Supply.
+Designed and built by Yomal Karunanayake for Layout Supply. Free to use in your apps: code under MIT, artwork under its [own licence](LICENSE-ARTWORK.md).
 
 ![Every hair style, facial hair, accessory and shape](docs/preview.png)
 
@@ -242,5 +242,11 @@ Apps rely on the same URL always returning the same avatar. A snapshot test chec
 
 ## Licence
 
-- Code: [MIT](LICENSE)
-- Artwork: see [LICENSE-ARTWORK.md](LICENSE-ARTWORK.md)
+**Code: [MIT](LICENSE).** Use, change and share the code freely.
+
+**Artwork: [Layout Avatars Artwork Licence](LICENSE-ARTWORK.md).** The illustrations are © Yomal Karunanayake (Layout Supply).
+
+- **Free to use:** show generated avatars in any app, website or product, including commercial ones, as profile pictures, placeholders or user icons. Credit is optional and appreciated.
+- **Not allowed:** copying or extracting the illustrations to use elsewhere, selling or redistributing them (such as icon packs or merchandise), building another avatar generator with them, changing them into new designs, or training AI models on them.
+
+Read [LICENSE-ARTWORK.md](LICENSE-ARTWORK.md) for the full terms.

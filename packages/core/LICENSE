@@ -2,9 +2,9 @@ MIT License
 
 Copyright (c) 2026 Yomal Karunanayake (Layout Supply)
 
-This licence covers the source code in this repository. The avatar artwork
-(assets/ and the shapes in packages/core/src/parts.ts) is covered by
-LICENSE-ARTWORK.md.
+This licence covers the source code in this repository. It does not cover
+the avatar artwork (assets/ and the shapes in packages/core/src/parts.ts),
+which is licensed separately in LICENSE-ARTWORK.md.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

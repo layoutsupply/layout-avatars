@@ -6,14 +6,32 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "LICENSE",
+    "LICENSE-ARTWORK.md"
+  ],
   "sideEffects": false,
-  "license": "MIT",
+  "license": "MIT AND LicenseRef-Layout-Avatars-Artwork",
   "author": "Yomal Karunanayake (Layout Supply)",
-  "repository": { "type": "git", "url": "git+https://github.com/layoutsupply/layout-avatars.git", "directory": "packages/core" },
-  "keywords": ["avatar", "avatars", "svg", "generator", "identicon", "placeholder"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/layoutsupply/layout-avatars.git",
+    "directory": "packages/core"
+  },
+  "keywords": [
+    "avatar",
+    "avatars",
+    "svg",
+    "generator",
+    "identicon",
+    "placeholder"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run"
