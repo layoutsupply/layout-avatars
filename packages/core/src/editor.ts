@@ -7,11 +7,11 @@
  *   <layout-avatar-editor seed="usr_123" theme="dark"></layout-avatar-editor>
  *
  *   el.traits = user.avatarTraits;                  // optional: reopen a customised avatar
- *   el.addEventListener('save', (e) => e.detail)    // { traits, url }
+ *   el.addEventListener('save', (e) => e.detail)    // { traits }
  *   el.addEventListener('change', (e) => e.detail)  // { traits }
  *   el.addEventListener('cancel', () => ...)
  *
- * Everything is drawn in the browser, so editing never sends a request to the API.
+ * Everything is drawn in the browser, so editing never sends a request.
  * Match your app with the CSS custom properties in the :host block below.
  */
 
@@ -29,8 +29,6 @@ export const TAG = 'layout-avatar-editor';
 
 export interface AvatarEditorSaveDetail {
   traits: Traits;
-  /** The API URL for the avatar. */
-  url: string;
 }
 export interface AvatarEditorChangeDetail {
   traits: Traits;
@@ -161,11 +159,6 @@ export class LayoutAvatarEditor extends Base {
   /** The avatar as it is now in the editor. */
   get traits(): Traits {
     return this.ensure().traits;
-  }
-
-  /** The API URL for the avatar as it is now. */
-  get url(): string {
-    return this.ensure().url();
   }
 
   connectedCallback() {
@@ -356,7 +349,7 @@ export class LayoutAvatarEditor extends Base {
     r.querySelector<HTMLButtonElement>('[data-action=cancel]')!.onclick = () => this.dispatchEvent(new CustomEvent('cancel'));
     r.querySelector<HTMLButtonElement>('[data-action=save]')!.onclick = () =>
       this.dispatchEvent(
-        new CustomEvent<AvatarEditorSaveDetail>('save', { detail: { traits: editor.traits, url: editor.url() } }),
+        new CustomEvent<AvatarEditorSaveDetail>('save', { detail: { traits: editor.traits } }),
       );
   }
 }

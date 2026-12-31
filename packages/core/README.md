@@ -43,7 +43,7 @@ document.querySelector('layout-avatar-editor').addEventListener('save', (e) => {
 });
 ```
 
-The user's own face in every hair style, colour swatches, Shuffle and shapes, drawn in the browser with no API requests. Works in any framework. Theme it with CSS custom properties such as `--lae-accent`.
+The user's own face in every hair style, colour swatches, Shuffle and shapes, drawn in the browser with no network requests. Works in any framework. Theme it with CSS custom properties such as `--lae-accent`.
 
 ### Or build your own
 
@@ -51,23 +51,15 @@ The user's own face in every hair style, colour swatches, Shuffle and shapes, dr
 import { createAvatarEditor, randomSeed } from '@layoutsupply/avatars';
 
 const editor = createAvatarEditor({ seed: user.avatarSeed ?? user.id });
-img.src = editor.preview();   // drawn locally, no API request
+img.src = editor.preview();   // drawn locally, no network request
 editor.shuffle();             // a new random face
 editor.set('hairColor', '6B3F3A');
 await saveProfile({ avatarTraits: editor.traits }); // save once, when they're done
 ```
 
-### Or skip the library and use the API
-
-For apps that don't use JavaScript. Fetch each avatar once and save it in your app: API URLs don't work directly in an `<img>` tag.
-
-```sh
-curl "https://layoutavatars.layoutsupply.com/v1/svg?seed=usr_123" -o avatar.svg
-```
-
 ## Docs
 
-Every option, the API routes, fair use and examples are in the [full README on GitHub](https://github.com/layoutsupply/layout-avatars#readme).
+Every option and more examples are in the [full README on GitHub](https://github.com/layoutsupply/layout-avatars#readme).
 
 ## Support
 

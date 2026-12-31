@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avatarUrl, createAvatar, createAvatarEditor, getLayers, getTraits, isValid, randomSeed, schema, toDataUri, traitsToOptions } from '../src/index.js';
+import { createAvatar, createAvatarEditor, getLayers, getTraits, isValid, randomSeed, schema, toDataUri, traitsToOptions } from '../src/index.js';
 
 describe('createAvatar', () => {
   it('returns the same SVG for the same seed', () => {
@@ -137,33 +137,12 @@ describe('customising', () => {
   });
 });
 
-describe('avatarUrl', () => {
-  const baseUrl = 'https://avatars.example.com/';
-
-  it('builds a short, readable URL', () => {
-    expect(avatarUrl({ seed: 'alice' }, { baseUrl })).toBe('https://avatars.example.com/v1/svg?seed=alice');
-    expect(avatarUrl({ seed: 'a b', hair: ['curly', 'long'], shape: 'rounded', size: 64 }, { baseUrl, format: 'png' }))
-      .toBe('https://avatars.example.com/v1/png?seed=a+b&hair=curly,long&shape=rounded&size=64');
-  });
-
-  it('gives the same URL whatever order the options are in', () => {
-    expect(avatarUrl({ hair: 'bald', seed: 'x' }, { baseUrl })).toBe(avatarUrl({ seed: 'x', hair: 'bald' }, { baseUrl }));
-  });
-
-  it('needs a baseUrl', () => {
-    expect(() => avatarUrl({ seed: 'x' }, { baseUrl: '' })).toThrow('baseUrl');
-  });
-});
-
 describe('createAvatarEditor', () => {
-  const baseUrl = 'https://avatars.example.com';
-
   it('starts from the seed and draws previews locally', () => {
     const editor = createAvatarEditor({ seed: 'alice' });
     expect(editor.traits).toEqual(getTraits({ seed: 'alice' }));
     expect(editor.preview()).toBe(toDataUri(createAvatar({ seed: 'alice' })));
     expect(editor.preview().startsWith('data:image/svg+xml')).toBe(true);
-    expect(editor.preview()).not.toContain('example.com');
   });
 
   it('changes one trait at a time', () => {
@@ -196,23 +175,15 @@ describe('createAvatarEditor', () => {
     expect(editor.traits).toEqual(start);
   });
 
-  it('gives the API URL only for saving, matching the preview', () => {
+  it('draws a changed avatar the same way its saved traits do', () => {
     const editor = createAvatarEditor({ seed: 'alice' });
     editor.set('hair', 'updo');
-    expect(editor.url({ baseUrl })).toBe(avatarUrl(traitsToOptions(editor.traits), { baseUrl }));
     expect(editor.svg()).toBe(createAvatar(traitsToOptions(editor.traits)));
   });
 
   it('can reopen a saved customised avatar', () => {
     const saved = { ...getTraits({ seed: 'bob' }), hair: 'curly', facialHair: null };
     expect(createAvatarEditor(saved).traits).toEqual(saved);
-  });
-});
-
-describe('API address', () => {
-  it('defaults to the public API', () => {
-    expect(avatarUrl({ seed: 'alice' })).toBe('https://layoutavatars.layoutsupply.com/v1/svg?seed=alice');
-    expect(createAvatarEditor({ seed: 'alice' }).url().startsWith('https://layoutavatars.layoutsupply.com/v1/svg?')).toBe(true);
   });
 });
 

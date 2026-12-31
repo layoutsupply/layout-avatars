@@ -92,8 +92,7 @@ describe('<layout-avatar-editor>', () => {
     el.addEventListener('save', (e) => (detail = (e as CustomEvent<AvatarEditorSaveDetail>).detail));
     click(el, '[data-action=save]');
     expect(detail?.traits.hair).toBe('curly');
-    expect(detail?.url).toMatch(/^https:\/\/layoutavatars\.layoutsupply\.com\/v1\/svg\?hair=curly&/);
-    expect(el.url).toBe(detail?.url);
+    expect(detail).toEqual({ traits: el.traits });
   });
 
   it('fires cancel', () => {

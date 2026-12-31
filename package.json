@@ -1,16 +1,13 @@
 {
   "name": "layout-avatars",
   "private": true,
-  "description": "Layout Avatars: seeded avatar generator and API by Layout Supply",
+  "description": "Layout Avatars: seeded avatar generator and editor by Layout Supply",
   "workspaces": [
-    "packages/core",
-    "packages/api"
+    "packages/core"
   ],
   "scripts": {
     "build": "npm run build -w @layoutsupply/avatars",
-    "test": "npm run build && npm test --workspaces",
-    "dev": "npm run build && npm run dev -w @layoutsupply/avatars-api",
-    "deploy": "npm run build && npm run deploy -w @layoutsupply/avatars-api"
+    "test": "npm run build && npm test --workspaces"
   },
   "overrides": {
     "ws": "8.23.4"

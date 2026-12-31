@@ -192,37 +192,7 @@ export function traitsToOptions(traits: Traits): AvatarOptions {
   };
 }
 
-export interface UrlOptions {
-  /** Where the API is hosted. Defaults to https://layoutavatars.layoutsupply.com */
-  baseUrl?: string;
-  format?: 'svg' | 'png';
-}
-
-const URL_KEYS = [
-  'seed', 'hair', 'hairColor', 'skinColor', 'clothingColor', 'backgroundColor',
-  'facialHair', 'facialHairProbability', 'accessories', 'accessoriesProbability', 'shape', 'size',
-] as const;
-
-/** The public Layout Avatars API. */
-export const API_URL = 'https://layoutavatars.layoutsupply.com';
-
-/**
- * Builds the API URL for an avatar. Keys always come in the same order, so the same
- * avatar always gets the same URL, and browsers can reuse their cached copy.
- */
-export function avatarUrl(options: AvatarOptions, { baseUrl = API_URL, format = 'svg' }: UrlOptions = {}): string {
-  if (!baseUrl) throw new Error('avatarUrl needs a baseUrl: the address the API is hosted at');
-  const q = new URLSearchParams();
-  for (const key of URL_KEYS) {
-    const v = options[key];
-    if (v === undefined || v === null || (key === 'shape' && v === 'circle')) continue;
-    q.set(key, Array.isArray(v) ? v.join(',') : String(v));
-  }
-  const query = q.toString().replace(/%2C/g, ',');
-  return `${baseUrl.replace(/\/+$/, '')}/v1/${format}${query ? `?${query}` : ''}`;
-}
-
-const SEED_CHARS ='abcdefghijklmnopqrstuvwxyz0123456789';
+const SEED_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /**
  * Makes a new random seed, for letting a user shuffle until they find an avatar they like.
@@ -285,14 +255,11 @@ export interface AvatarEditor {
    * Use it to show a picture for each choice, such as every hair style on the user's own face.
    */
   previewWith<K extends EditableTrait>(trait: K, value: Traits[K]): string;
-  /** The API URL for the current avatar. Call it once, when the user saves. */
-  url(options?: UrlOptions): string;
 }
 
 /**
  * An avatar editor that draws every preview in the app, so trying out hair,
- * colours and shuffles never sends a request to the API. Only url() points at
- * the API, for saving the final choice.
+ * colours and shuffles never sends a request. Save `traits` when the user is done.
  */
 export function createAvatarEditor(start: AvatarOptions | Traits = {}): AvatarEditor {
   const initial: Traits = 'skinColor' in start && typeof start.skinColor === 'string' && 'facialHair' in start
@@ -324,6 +291,5 @@ export function createAvatarEditor(start: AvatarOptions | Traits = {}): AvatarEd
     preview: () => toDataUri(draw()),
     svg: draw,
     previewWith: (trait, value) => toDataUri(createAvatar(traitsToOptions({ ...traits, [trait]: value }))),
-    url: (options) => avatarUrl(traitsToOptions(traits), options),
   };
 }
