@@ -1,0 +1,6 @@
+name = "layout-avatars"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+
+# Pick the public address once it is decided, for example:
+# routes = [{ pattern = "avatars.layoutsupply.com", custom_domain = true }]

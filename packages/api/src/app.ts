@@ -1,0 +1,107 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { createAvatar, getTraits, isValid, schema, type AvatarOptions, type Shape } from '@layoutsupply/avatars';
+
+const LISTS = ['hair', 'hairColor', 'skinColor', 'clothingColor', 'backgroundColor', 'facialHair', 'accessories'] as const;
+const PROBABILITIES = ['facialHairProbability', 'accessoriesProbability'] as const;
+
+/** Output never changes for a URL, so browsers and the CDN can keep it for a year. */
+const CACHE = 'public, max-age=31536000, immutable';
+
+export type PngRenderer = (svg: string, size: number) => Promise<Uint8Array>;
+
+class BadRequest extends Error {}
+
+/** Reads options from the query string. Lists may be comma-separated or repeated: hair=bun,long or hair=bun&hair=long. */
+export function parseQuery(url: URL): AvatarOptions {
+  const q = url.searchParams;
+  const options: AvatarOptions = { seed: q.get('seed') ?? '' };
+
+  for (const key of LISTS) {
+    const values = q.getAll(key).flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean);
+    if (!values.length) continue;
+    const bad = values.filter((v) => !isValid(key, v));
+    if (bad.length) {
+      const allowed = key.endsWith('Color') ? '6-digit hex colours' : schema[key].join(', ');
+      throw new BadRequest(`Unknown ${key}: ${bad.join(', ')}. Allowed: ${allowed}`);
+    }
+    options[key] = values;
+  }
+
+  for (const key of PROBABILITIES) {
+    const raw = q.get(key);
+    if (raw === null) continue;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0 || n > 100) throw new BadRequest(`${key} must be a number from 0 to 100`);
+    options[key] = n;
+  }
+
+  const shape = q.get('shape');
+  if (shape !== null) {
+    if (!(schema.shape as string[]).includes(shape)) throw new BadRequest(`Unknown shape: ${shape}. Allowed: ${schema.shape.join(', ')}`);
+    options.shape = shape as Shape;
+  }
+
+  return options;
+}
+
+function parseSize(url: URL, fallback: number | undefined): number | undefined {
+  const raw = url.searchParams.get('size');
+  if (raw === null) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 16 || n > 1024) throw new BadRequest('size must be a whole number from 16 to 1024');
+  return n;
+}
+
+export function createApp(renderPng?: PngRenderer) {
+  const app = new Hono();
+
+  app.use('*', cors({ origin: '*', allowMethods: ['GET', 'HEAD', 'OPTIONS'] }));
+
+  app.onError((err, c) => {
+    if (err instanceof BadRequest) return c.json({ error: err.message }, 400);
+    console.error(err);
+    return c.json({ error: 'Something went wrong' }, 500);
+  });
+
+  app.get('/', (c) =>
+    c.json({
+      name: 'Layout Avatars',
+      by: 'Layout Supply',
+      endpoints: ['/v1/svg', '/v1/png', '/v1/json', '/v1/options'],
+      example: '/v1/svg?seed=alice',
+    }),
+  );
+
+  app.get('/v1/options', (c) =>
+    c.json({
+      ...schema,
+      facialHairProbability: { min: 0, max: 100, default: 30 },
+      accessoriesProbability: { min: 0, max: 100, default: 25 },
+      size: { min: 16, max: 1024, default: { svg: null, png: 256 } },
+    }, 200, { 'Cache-Control': 'public, max-age=3600' }),
+  );
+
+  app.get('/v1/json', (c) => {
+    const url = new URL(c.req.url);
+    return c.json(getTraits(parseQuery(url)), 200, { 'Cache-Control': CACHE });
+  });
+
+  app.get('/v1/svg', (c) => {
+    const url = new URL(c.req.url);
+    const svg = createAvatar({ ...parseQuery(url), size: parseSize(url, undefined) });
+    return c.body(svg, 200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': CACHE });
+  });
+
+  app.get('/v1/png', async (c) => {
+    if (!renderPng) return c.json({ error: 'PNG is not available on this server' }, 501);
+    const url = new URL(c.req.url);
+    const size = parseSize(url, 256)!;
+    const png = await renderPng(createAvatar(parseQuery(url)), size);
+    return c.body(new Uint8Array(png), 200, { 'Content-Type': 'image/png', 'Cache-Control': CACHE });
+  });
+
+  app.notFound((c) => c.json({ error: 'Not found. Try /v1/svg?seed=alice' }, 404));
+
+  return app;
+}

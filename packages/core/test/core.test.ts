@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { createAvatar, getLayers, getTraits, isValid, schema } from '../src/index.js';
+
+describe('createAvatar', () => {
+  it('returns the same SVG for the same seed', () => {
+    expect(createAvatar({ seed: 'alice' })).toBe(createAvatar({ seed: 'alice' }));
+  });
+
+  it('returns different avatars for different seeds', () => {
+    const svgs = new Set(Array.from({ length: 50 }, (_, i) => createAvatar({ seed: `user-${i}` })));
+    expect(svgs.size).toBeGreaterThan(45);
+  });
+
+  it('returns a well-formed SVG', () => {
+    const svg = createAvatar({ seed: 'alice', size: 128 });
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="128" height="128">')).toBe(true);
+    expect(svg.endsWith('</svg>')).toBe(true);
+  });
+
+  it('keeps known seeds stable across releases', () => {
+    // If this fails, existing avatar URLs would change. Only update it for a new major version.
+    expect(getTraits({ seed: 'alice' })).toMatchSnapshot();
+    expect(createAvatar({ seed: 'alice' })).toMatchSnapshot();
+  });
+});
+
+describe('getTraits', () => {
+  it('uses the given options', () => {
+    const t = getTraits({ seed: 'x', hair: ['updo'], hairColor: ['#ff0000'], shape: 'square' });
+    expect(t.hair).toBe('updo');
+    expect(t.hairColor).toBe('FF0000');
+    expect(t.shape).toBe('square');
+  });
+
+  it('ignores invalid values instead of putting them in the SVG', () => {
+    const svg = createAvatar({ seed: 'x', hairColor: ['"/><script>'], hair: ['nope'] });
+    expect(svg).not.toContain('<script>');
+    expect(schema.hair).toContain(getTraits({ seed: 'x', hair: ['nope'] }).hair);
+  });
+
+  it('narrowing one option does not change the others', () => {
+    for (let i = 0; i < 30; i++) {
+      const seed = `s${i}`;
+      const a = getTraits({ seed });
+      const b = getTraits({ seed, hair: ['curly'] });
+      expect({ ...b, hair: a.hair }).toEqual(a);
+      expect(b.hair).toBe('curly');
+    }
+  });
+
+  it('always adds facial hair or accessories when they are named', () => {
+    for (let i = 0; i < 20; i++) {
+      const t = getTraits({ seed: `s${i}`, facialHair: ['mustache'], accessories: ['glasses'] });
+      expect(t.facialHair).toBe('mustache');
+      expect(t.accessories).toBe('glasses');
+    }
+  });
+
+  it('never adds them at probability 0', () => {
+    for (let i = 0; i < 20; i++) {
+      const t = getTraits({ seed: `s${i}`, facialHairProbability: 0, accessoriesProbability: 0 });
+      expect(t.facialHair).toBeNull();
+      expect(t.accessories).toBeNull();
+    }
+  });
+});
+
+describe('isValid', () => {
+  it('accepts listed names and hex colours', () => {
+    expect(isValid('hair', 'curly')).toBe(true);
+    expect(isValid('hair', 'mohawk')).toBe(false);
+    expect(isValid('skinColor', 'a1b2c3')).toBe(true);
+    expect(isValid('skinColor', '#A1B2C3')).toBe(true);
+    expect(isValid('skinColor', 'red')).toBe(false);
+    expect(isValid('backgroundColor', 'transparent')).toBe(true);
+    expect(isValid('hairColor', 'transparent')).toBe(false);
+  });
+});
+
+describe('getLayers', () => {
+  it('always returns 12 layers in the same order', () => {
+    const names = getLayers(getTraits({ seed: 'alice' })).map((l) => l[0]);
+    expect(names).toEqual([
+      'background', 'hairBack', 'clothing', 'neckAndEars', 'face', 'beard',
+      'mouth', 'eyes', 'eyebrows', 'mustache', 'hairFront', 'accessories',
+    ]);
+  });
+
+  it('renders every hair style, facial hair and accessory', () => {
+    for (const hair of schema.hair)
+      for (const facialHair of schema.facialHair)
+        for (const accessories of schema.accessories) {
+          const svg = createAvatar({ seed: 'x', hair: [hair], facialHair: [facialHair], accessories: [accessories] });
+          expect(svg).toMatch(/^<svg[^>]*>.*<\/svg>$/s);
+        }
+  });
+});
+
+describe('plain JavaScript callers', () => {
+  it('accepts one value as well as a list', () => {
+    expect(getTraits({ seed: 'x', hair: 'curly' }).hair).toBe('curly');
+    expect(createAvatar({ seed: 'x', hair: 'curly' })).toBe(createAvatar({ seed: 'x', hair: ['curly'] }));
+  });
+});

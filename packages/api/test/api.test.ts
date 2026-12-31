@@ -1,0 +1,82 @@
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { initWasm, Resvg } from '@resvg/resvg-wasm';
+import { createAvatar } from '@layoutsupply/avatars';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from '../src/app.js';
+
+const require = createRequire(import.meta.url);
+
+const app = createApp(async (svg, size) =>
+  new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng(),
+);
+const get = (path: string) => app.request(`http://localhost${path}`);
+
+beforeAll(async () => {
+  await initWasm(await readFile(require.resolve('@resvg/resvg-wasm/index_bg.wasm')));
+});
+
+describe('GET /v1/svg', () => {
+  it('returns the same SVG as the library', async () => {
+    const res = await get('/v1/svg?seed=alice');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('image/svg+xml');
+    expect(res.headers.get('cache-control')).toContain('immutable');
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    expect(await res.text()).toBe(createAvatar({ seed: 'alice' }));
+  });
+
+  it('takes comma-separated and repeated lists', async () => {
+    const a = await (await get('/v1/svg?seed=a&hair=curly,long')).text();
+    const b = await (await get('/v1/svg?seed=a&hair=curly&hair=long')).text();
+    expect(a).toBe(b);
+    expect(a).toBe(createAvatar({ seed: 'a', hair: ['curly', 'long'] }));
+  });
+
+  it('sets the size', async () => {
+    expect(await (await get('/v1/svg?seed=a&size=64')).text()).toContain('width="64" height="64"');
+  });
+
+  it.each([
+    ['/v1/svg?hair=mohawk', 'Unknown hair: mohawk'],
+    ['/v1/svg?skinColor=red', 'Unknown skinColor: red'],
+    ['/v1/svg?shape=star', 'Unknown shape: star'],
+    ['/v1/svg?facialHairProbability=150', 'facialHairProbability must be'],
+    ['/v1/svg?size=5000', 'size must be'],
+  ])('rejects %s', async (path, message) => {
+    const res = await get(path);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain(message);
+  });
+});
+
+describe('GET /v1/png', () => {
+  it('returns a PNG of the requested size', async () => {
+    const res = await get('/v1/png?seed=alice&size=128');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/png');
+    const png = new Uint8Array(await res.arrayBuffer());
+    expect([...png.slice(1, 4)].map((c) => String.fromCharCode(c)).join('')).toBe('PNG');
+    const view = new DataView(png.buffer);
+    expect(view.getUint32(16)).toBe(128); // width
+    expect(view.getUint32(20)).toBe(128); // height
+  });
+});
+
+describe('GET /v1/json and /v1/options', () => {
+  it('returns the traits a seed picks', async () => {
+    const t = (await (await get('/v1/json?seed=alice&hair=bald')).json()) as Record<string, unknown>;
+    expect(t.hair).toBe('bald');
+    expect(t).toHaveProperty('skinColor');
+  });
+
+  it('lists the options', async () => {
+    const o = (await (await get('/v1/options')).json()) as Record<string, unknown[]>;
+    expect(o.hair).toHaveLength(15);
+    expect(o.shape).toEqual(['circle', 'rounded', 'square']);
+  });
+
+  it('returns JSON for unknown routes', async () => {
+    expect((await get('/nope')).status).toBe(404);
+  });
+});
