@@ -4,6 +4,7 @@ import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
 import { createApp, type Env } from './app.js';
 import { withEdgeCache } from './cache.js';
+import { blockEmbeds } from './embeds.js';
 
 let ready: Promise<void> | undefined;
 
@@ -14,5 +15,5 @@ const app = createApp(async (svg, size) => {
 });
 
 export default {
-  fetch: withEdgeCache<Env>((request, env, ctx) => app.fetch(request, env, ctx), () => caches.default),
+  fetch: blockEmbeds(withEdgeCache<Env>((request, env, ctx) => app.fetch(request, env, ctx), () => caches.default)),
 };

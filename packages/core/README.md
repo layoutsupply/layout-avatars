@@ -39,7 +39,7 @@ img.src = toDataUri(createAvatar({ seed: user.id, hair: ['curly', 'long'] }));
 
 ```js
 document.querySelector('layout-avatar-editor').addEventListener('save', (e) => {
-  saveProfile({ avatarTraits: e.detail.traits }); // e.detail.url is the API URL
+  saveProfile({ avatarTraits: e.detail.traits });
 });
 ```
 
@@ -54,13 +54,15 @@ const editor = createAvatarEditor({ seed: user.avatarSeed ?? user.id });
 img.src = editor.preview();   // drawn locally, no API request
 editor.shuffle();             // a new random face
 editor.set('hairColor', '6B3F3A');
-await saveProfile({ avatarUrl: editor.url() }); // save once, when they're done
+await saveProfile({ avatarTraits: editor.traits }); // save once, when they're done
 ```
 
 ### Or skip the library and use the API
 
-```html
-<img src="https://layoutavatars.layoutsupply.com/v1/svg?seed=alice" alt="" width="64" height="64">
+For apps that don't use JavaScript. Fetch each avatar once and save it in your app: API URLs don't work directly in an `<img>` tag.
+
+```sh
+curl "https://layoutavatars.layoutsupply.com/v1/svg?seed=usr_123" -o avatar.svg
 ```
 
 ## Docs

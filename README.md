@@ -7,15 +7,42 @@ Designed and built by Yomal Karunanayake for Layout Supply. Free to use in your 
 
 ![Layout Avatars: free illustrated avatars for your next project](docs/banner.png)
 
-## Use the API
+## Use the library
 
-Put the URL in an image tag. No sign-up or key is needed.
-
-```html
-<img src="https://layoutavatars.layoutsupply.com/v1/svg?seed=alice" alt="" width="64" height="64">
+```sh
+npm install @layoutsupply/avatars
 ```
 
-Try it: [layoutavatars.layoutsupply.com/v1/svg?seed=alice](https://layoutavatars.layoutsupply.com/v1/svg?seed=alice)
+```js
+import { createAvatar, toDataUri } from '@layoutsupply/avatars';
+
+const svg = createAvatar({ seed: user.id, hair: ['curly', 'long'] });
+avatarImg.src = toDataUri(svg); // drawn in the app, no request
+```
+
+This is the best choice for most apps, because it never calls the API. It has no dependencies and runs in browsers, Node, Deno, Bun and edge runtimes.
+
+## Use the API
+
+For apps that don't use JavaScript. Fetch each avatar once, such as at sign-up, and save it in your app. No sign-up or key is needed.
+
+```js
+// Once, when the user signs up
+const api = 'https://layoutavatars.layoutsupply.com/v1/svg';
+const res = await fetch(`${api}?seed=${encodeURIComponent(user.id)}`);
+if (!res.ok) throw new Error('Could not get the avatar');
+const svg = await res.text();
+
+// Save this with the user, then use it as the image's src
+const avatar = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+await db.users.update(user.id, { avatar });
+```
+
+A saved avatar is usually 5 to 10 KB, so use a text column with no short limit, or save the SVG as a file.
+
+> **API URLs don't work directly in an `<img>` tag.** Every visitor's browser would request every avatar, so the API answers `403` instead. Save the avatar as above, or draw it with the library.
+
+Try it in a browser tab: [layoutavatars.layoutsupply.com/v1/svg?seed=alice](https://layoutavatars.layoutsupply.com/v1/svg?seed=alice)
 
 | Route | Returns |
 | --- | --- |
@@ -28,26 +55,12 @@ Responses are cached for a year, because the output for a URL never changes.
 
 PNG is capped at 256 pixels so each request stays within the CPU limit of Cloudflare's free plan. On high-resolution screens that keeps PNGs sharp up to 128 pixels on the page. SVG scales to any size and is sharp on every screen, so use it whenever you can.
 
-## Use the library
-
-```sh
-npm install @layoutsupply/avatars
-```
-
-```js
-import { createAvatar } from '@layoutsupply/avatars';
-
-const svg = createAvatar({ seed: user.id, hair: ['curly', 'long'] });
-```
-
-It has no dependencies and runs in browsers, Node, Deno, Bun and edge runtimes.
-
 ## Give every user their own avatar
 
-Use something unique and permanent about each user as the seed, usually their user ID. Each user then gets one avatar, picked at random from millions of combinations, and keeps it: the same face on every page, device and visit. You don't need to store or upload any image.
+Use something unique and permanent about each user as the seed, usually their user ID. Each user then gets one avatar, picked at random from millions of combinations, and keeps it: the same face on every page, device and visit. With the library, you don't need to store or upload any image.
 
 ```js
-const avatarUrl = `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURIComponent(user.id)}`;
+const avatar = toDataUri(createAvatar({ seed: user.id }));
 ```
 
 ### As a fallback profile picture
@@ -55,7 +68,7 @@ const avatarUrl = `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeUR
 Show the user's own photo, or their Layout Avatar if they haven't uploaded one or their photo fails to load.
 
 ```jsx
-const avatar = `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURIComponent(user.id)}`;
+const avatar = toDataUri(createAvatar({ seed: user.id }));
 
 <img
   src={user.photoUrl ?? avatar}
@@ -66,15 +79,13 @@ const avatar = `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURICo
 
 ### Saved on the profile
 
-Save the seed on the user's profile, and build the URL when you show it. Then you can change your app's style later, such as switching every avatar to `shape=rounded`, and every user's avatar follows.
+Save the seed on the user's profile, and draw the avatar when you show it. Then you can change your app's style later, such as switching every avatar to `shape: 'rounded'`, and every user's avatar follows.
 
 ```js
 await db.users.update(user.id, { avatarSeed: user.id });
 
-const url = avatarUrl({ seed: user.avatarSeed, shape: 'rounded' }); // from @layoutsupply/avatars
+const avatar = toDataUri(createAvatar({ seed: user.avatarSeed, shape: 'rounded' }));
 ```
-
-If you'd rather keep a plain image URL, you can save the whole URL instead. It works like any other profile picture URL, but its style is fixed from then on.
 
 ## Let users choose their avatar
 
@@ -86,7 +97,7 @@ If a user doesn't like the avatar they got, they can shuffle until they find one
 
 `randomSeed()` makes a new seed of 12 letters and digits, safe to put in a URL.
 
-> **Draw previews in your app, not with the API.** `createAvatar()` and `toDataUri()` give exactly the same avatar as the API, with no network request. Only the avatar the user saves needs an API URL. The API limits how many new avatars one address can request (see [Fair use](#fair-use)), so loading every preview from it can fail for busy users.
+> **Draw previews in your app, not with the API.** `createAvatar()` and `toDataUri()` give exactly the same avatar as the API, with no network request. The API limits how many new avatars one address can request (see [Fair use](#fair-use)), so loading every preview from it can fail for busy users.
 
 ### Shuffle one at a time
 
@@ -144,7 +155,7 @@ function AvatarPicker({ current, onSave }) {
 
 The first face in each set is the one currently chosen, so a user never loses the one they had while browsing.
 
-Browsing makes no API requests at all. Once saved, show the avatar anywhere with `https://layoutavatars.layoutsupply.com/v1/svg?seed=${user.avatarSeed}`.
+None of this makes an API request. Once saved, show the avatar anywhere with `toDataUri(createAvatar({ seed: user.avatarSeed }))`.
 
 ### Add the ready-made editor
 
@@ -167,10 +178,12 @@ const editor = document.querySelector('layout-avatar-editor');
 if (user.avatarTraits) editor.traits = user.avatarTraits;
 
 editor.addEventListener('save', (e) => {
-  saveProfile({ avatarTraits: e.detail.traits }); // e.detail.url is the API URL
+  saveProfile({ avatarTraits: e.detail.traits });
 });
 editor.addEventListener('cancel', () => closeDialog());
 ```
+
+Show the saved avatar anywhere with `toDataUri(createAvatar(traitsToOptions(user.avatarTraits)))`.
 
 Like the rest of the library, it draws everything in the browser: editing sends no requests to the API.
 
@@ -179,7 +192,7 @@ Like the rest of the library, it draws everything in the browser: editing sends 
 | `seed` attribute | The avatar to start from, usually the user ID |
 | `theme="dark"` attribute | The dark theme |
 | `traits` property | Start from saved traits instead of a seed, or read the current ones |
-| `url` property | The API URL for the avatar as it is now |
+| `url` property | The API URL for the avatar as it is now, for fetching it from your server |
 | `change` event | Fires on every edit. `e.detail.traits` |
 | `save` event | Fires when the user presses Save. `e.detail.traits` and `e.detail.url` |
 | `cancel` event | Fires when the user presses Cancel |
@@ -195,10 +208,10 @@ It can be imported during server rendering without errors, and it works with the
 ### Build your own editor
 
 
-Users can also start from their avatar and change single parts, such as their skin tone, hair or glasses. `createAvatarEditor()` keeps all of this in your app: every preview is drawn locally, and only `url()` points at the API, for saving the final choice.
+Users can also start from their avatar and change single parts, such as their skin tone, hair or glasses. `createAvatarEditor()` keeps all of this in your app: everything is drawn locally.
 
 ```js
-import { avatarUrl, createAvatarEditor, traitsToOptions } from '@layoutsupply/avatars';
+import { createAvatar, createAvatarEditor, toDataUri, traitsToOptions } from '@layoutsupply/avatars';
 
 const editor = createAvatarEditor({ seed: user.avatarSeed ?? user.id });
 
@@ -216,11 +229,10 @@ editor.reset();             // back to where they started
 await db.users.update(user.id, { avatarTraits: editor.traits });
 
 // Wherever you show it:
-const url = avatarUrl(traitsToOptions(user.avatarTraits));
-// https://layoutavatars.layoutsupply.com/v1/svg?hair=updo&hairColor=F15E49&skinColor=D4995C&...&accessoriesProbability=0
+const avatar = toDataUri(createAvatar(traitsToOptions(user.avatarTraits)));
 ```
 
-Saving the traits lets you reopen the avatar for editing with `createAvatarEditor(user.avatarTraits)`, and add your app's style when you build the URL. `editor.url()` gives the same URL in one step if you'd rather save that.
+Saving the traits lets you reopen the avatar for editing with `createAvatarEditor(user.avatarTraits)`, and add your app's style when you draw it. `editor.url()` gives the avatar's API URL, if you'd rather fetch it from your server.
 
 | Trait | Choices in `editor.choices` |
 | --- | --- |
@@ -231,7 +243,7 @@ Saving the traits lets you reopen the avatar for editing with `createAvatarEdito
 | `accessories` | 4 accessories, or `null` for none |
 | `shape` | `circle`, `rounded` or `square` |
 
-`set()` refuses values a trait doesn't accept, so a saved URL is always valid. A customised URL lists every part, so it doesn't depend on the seed and stays the same in later versions of the library.
+`set()` refuses values a trait doesn't accept, so saved traits are always valid. They list every part, so they don't depend on the seed and the avatar stays the same in later versions of the library.
 
 `editor.previewWith('hair', 'curly')` draws the user's current face with one part swapped, so you can show a picture for each choice.
 
@@ -240,16 +252,16 @@ Saving the traits lets you reopen the avatar for editing with `createAvatarEdito
 ### Good to know
 
 - **Check the seed is there.** A URL with no seed, or a seed of `undefined` or `null`, gets a `400` with a message, because every user would otherwise get the same face. This usually means the user ID wasn't loaded yet.
-- **Don't use email addresses as seeds.** The seed is part of a public URL, so it shows up in browser history, logs and page source. Use the user ID, or a hash of the email.
+- **Don't use email addresses as seeds.** With the API, the seed is part of a URL, so it can show up in logs. Use the user ID, or a hash of the email.
 - **The same seed gives the same face in every app.** Add a prefix of your own, such as `seed=myapp-${user.id}`, if you don't want your users to share faces with users of other apps.
-- **Options give your whole app one style.** For example, `&shape=rounded&backgroundColor=transparent` applies to every user, while each user's face stays their own.
+- **Options give your whole app one style.** For example, `shape: 'rounded'` with `backgroundColor: 'transparent'` applies to every user, while each user's face stays their own.
 - **Generate avatars without calling the API** by installing `@layoutsupply/avatars` and calling `createAvatar({ seed: user.id })`. It gives exactly the same avatar as the API.
 
 ## Fair use
 
 The API is free. To keep it that way for everyone, each address can request up to **120 new avatars every 10 seconds**. Over that, the API answers `429 Too Many Requests` with a `Retry-After` header, and serves avatars again once the 10 seconds are up.
 
-This is plenty for showing avatars, because browsers keep each avatar for a year, and avatars already in Cloudflare's cache don't count. It only gets in the way of apps that load a preview from the API for every change while a user edits, so draw previews in your app with `createAvatar()` or `createAvatarEditor()`.
+This is plenty for fetching each avatar once and saving it, and avatars already in Cloudflare's cache don't count. If you're creating avatars for many existing users at once, spread the requests out or use the library. Draw previews in your app with `createAvatar()` or `createAvatarEditor()`.
 
 If you need more, install `@layoutsupply/avatars` and generate avatars in your own app or server. It gives exactly the same avatars, with no limit.
 

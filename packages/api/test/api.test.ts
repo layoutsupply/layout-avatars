@@ -5,6 +5,7 @@ import { avatarUrl, createAvatar, createAvatarEditor } from '@layoutsupply/avata
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type RateLimiter } from '../src/app.js';
 import { withEdgeCache, type EdgeCache } from '../src/cache.js';
+import { blockEmbeds } from '../src/embeds.js';
 
 const require = createRequire(import.meta.url);
 
@@ -219,4 +220,37 @@ describe('edge cache', () => {
     }
     expect(store.size).toBe(0);
   });
+});
+
+describe('avatars used directly in a page', () => {
+  const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
+  const send = (path: string, dest?: string) => {
+    let runs = 0;
+    const fetch = blockEmbeds((req) => { runs++; return app.fetch(req); });
+    const headers: Record<string, string> = dest ? { 'Sec-Fetch-Dest': dest } : {};
+    return Promise.resolve(fetch(new Request(`http://localhost${path}`, { headers }), {}, ctx)).then((res) => ({ res, runs }));
+  };
+
+  it.each([
+    ['/v1/svg?seed=alice', 'image'],
+    ['/v1/png?seed=alice', 'image'],
+    ['/v1/svg?seed=alice', 'iframe'],
+    ['/v1/svg?seed=alice', 'object'],
+  ])('refuses %s as %s, before the cache or the app', async (path, dest) => {
+    const { res, runs } = await send(path, dest);
+    expect(res.status).toBe(403);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(((await res.json()) as { tip: string }).tip).toContain('createAvatar()');
+    expect(runs).toBe(0);
+  });
+
+  it.each([['a server', undefined], ['fetch()', 'empty'], ['a browser tab', 'document']])(
+    'allows %s',
+    async (_name, dest) => {
+      const { res } = await send('/v1/svg?seed=alice', dest);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('vary')).toContain('Sec-Fetch-Dest');
+      expect(await res.text()).toBe(createAvatar({ seed: 'alice' }));
+    },
+  );
 });
