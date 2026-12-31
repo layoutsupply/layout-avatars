@@ -42,6 +42,107 @@ const svg = createAvatar({ seed: user.id, hair: ['curly', 'long'] });
 
 It has no dependencies and runs in browsers, Node, Deno, Bun and edge runtimes.
 
+## Give every user their own avatar
+
+Use something unique and permanent about each user as the seed, usually their user ID. Each user then gets one avatar, picked at random from millions of combinations, and keeps it: the same face on every page, device and visit. You don't need to store or upload any image.
+
+```js
+const avatarUrl = `https://API_URL/v1/svg?seed=${encodeURIComponent(user.id)}`;
+```
+
+### As a fallback profile picture
+
+Show the user's own photo, or their Layout Avatar if they haven't uploaded one.
+
+```jsx
+<img src={user.photoUrl ?? `https://API_URL/v1/svg?seed=${encodeURIComponent(user.id)}`} alt="" />
+```
+
+### Saved at sign-up
+
+Save the URL on the user's profile when the account is created. From then on it works like any other profile picture URL.
+
+```js
+await db.users.update(user.id, {
+  avatarUrl: `https://API_URL/v1/svg?seed=${encodeURIComponent(user.id)}`,
+});
+```
+
+## Let users choose their avatar
+
+If a user doesn't like the avatar they got, they can shuffle until they find one they do. A new seed gives a new face, so your app only needs to store one short seed per user. Nothing is stored on the Layout Avatars side.
+
+1. **At sign-up**, the seed is the user ID, so every user starts with an avatar.
+2. **When they shuffle**, show avatars for new random seeds. Nothing is saved yet.
+3. **When they pick one**, save that seed on their profile. That face is theirs until they shuffle again.
+
+`randomSeed()` makes a new seed of 12 letters and digits, safe to put in a URL. Without the library, `crypto.randomUUID()` works just as well.
+
+### Shuffle one at a time
+
+```js
+import { randomSeed } from '@layoutsupply/avatars';
+
+const avatarUrl = (seed) => `https://API_URL/v1/svg?seed=${seed}`;
+let preview = user.avatarSeed ?? user.id;
+
+shuffleButton.onclick = () => {
+  preview = randomSeed();
+  avatarImg.src = avatarUrl(preview);
+};
+
+saveButton.onclick = async () => {
+  await db.users.update(user.id, { avatarSeed: preview });
+};
+```
+
+### Show a picker
+
+Showing several faces at once helps people find one they like faster. "Show more" loads a fresh set.
+
+```jsx
+import { useState } from 'react';
+import { randomSeed } from '@layoutsupply/avatars';
+
+const avatarUrl = (seed) => `https://API_URL/v1/svg?seed=${seed}`;
+const freshSet = () => Array.from({ length: 9 }, () => randomSeed());
+
+function AvatarPicker({ current, onSave }) {
+  const [seeds, setSeeds] = useState(() => [current, ...freshSet().slice(1)]);
+  const [chosen, setChosen] = useState(current);
+
+  return (
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 72px)', gap: 12 }}>
+        {seeds.map((seed) => (
+          <button
+            key={seed}
+            onClick={() => setChosen(seed)}
+            aria-pressed={seed === chosen}
+            style={{ border: seed === chosen ? '3px solid #111' : '3px solid transparent', borderRadius: '50%', padding: 0 }}
+          >
+            <img src={avatarUrl(seed)} width="64" height="64" alt="" />
+          </button>
+        ))}
+      </div>
+      <button onClick={() => setSeeds([chosen, ...freshSet().slice(1)])}>Show more</button>
+      <button onClick={() => onSave(chosen)}>Use this avatar</button>
+    </div>
+  );
+}
+```
+
+The first face in each set is the one currently chosen, so a user never loses the one they had while browsing.
+
+Each shuffle loads a few small SVGs, which are quick and fit easily within the API's free limits. To avoid network requests altogether, render with `createAvatar({ seed })` in place of the URL.
+
+### Good to know
+
+- **Don't use email addresses as seeds.** The seed is part of a public URL, so it shows up in browser history, logs and page source. Use the user ID, or a hash of the email.
+- **The same seed gives the same face in every app.** Add a prefix of your own, such as `seed=myapp-${user.id}`, if you don't want your users to share faces with users of other apps.
+- **Options give your whole app one style.** For example, `&shape=rounded&backgroundColor=transparent` applies to every user, while each user's face stays their own.
+- **Generate avatars without calling the API** by installing `@layoutsupply/avatars` and calling `createAvatar({ seed: user.id })`. It gives exactly the same avatar as the API.
+
 ## Options
 
 Every option is optional. Lists can be comma-separated or repeated in a URL: `hair=curly,long` or `hair=curly&hair=long`. When you give a list, the seed picks from it.

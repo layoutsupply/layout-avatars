@@ -175,6 +175,28 @@ export function getLayers(t: Traits): Array<[name: string, svg: string]> {
   ];
 }
 
+const SEED_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+/**
+ * Makes a new random seed, for letting a user shuffle until they find an avatar they like.
+ * Save the seed they choose: the same seed always gives the same avatar.
+ */
+export function randomSeed(length = 12): string {
+  const n = Math.max(1, Math.min(64, Math.floor(length)));
+  const bytes = new Uint8Array(n);
+  const c = (globalThis as { crypto?: { getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c?.getRandomValues) c.getRandomValues(bytes);
+  else for (let i = 0; i < n; i++) bytes[i] = Math.floor(Math.random() * 256);
+  // 252 is the largest multiple of 36 under 256: retry above it so every character is equally likely.
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    let b = bytes[i];
+    while (b >= 252) b = c?.getRandomValues ? c.getRandomValues(new Uint8Array(1))[0] : Math.floor(Math.random() * 256);
+    out += SEED_CHARS[b % 36];
+  }
+  return out;
+}
+
 /** Returns the avatar as an SVG string. */
 export function createAvatar(options: AvatarOptions = {}): string {
   const t = getTraits(options);

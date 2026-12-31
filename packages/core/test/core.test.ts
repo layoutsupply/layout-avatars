@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAvatar, getLayers, getTraits, isValid, schema } from '../src/index.js';
+import { createAvatar, getLayers, getTraits, isValid, randomSeed, schema } from '../src/index.js';
 
 describe('createAvatar', () => {
   it('returns the same SVG for the same seed', () => {
@@ -100,5 +100,22 @@ describe('plain JavaScript callers', () => {
   it('accepts one value as well as a list', () => {
     expect(getTraits({ seed: 'x', hair: 'curly' }).hair).toBe('curly');
     expect(createAvatar({ seed: 'x', hair: 'curly' })).toBe(createAvatar({ seed: 'x', hair: ['curly'] }));
+  });
+});
+
+describe('randomSeed', () => {
+  it('makes a different seed each time', () => {
+    const seeds = new Set(Array.from({ length: 1000 }, () => randomSeed()));
+    expect(seeds.size).toBe(1000);
+  });
+
+  it('uses letters and digits that are safe in a URL', () => {
+    expect(randomSeed()).toMatch(/^[a-z0-9]{12}$/);
+    expect(randomSeed(6)).toMatch(/^[a-z0-9]{6}$/);
+  });
+
+  it('gives a stable avatar once chosen', () => {
+    const seed = randomSeed();
+    expect(createAvatar({ seed })).toBe(createAvatar({ seed }));
   });
 });
