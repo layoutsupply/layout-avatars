@@ -5,7 +5,7 @@ The same seed always gives the same face, so you never need to store an image.
 
 Designed and built by Yomal Karunanayake for Layout Supply. Free to use in your apps: code under MIT, artwork under its [own licence](LICENSE-ARTWORK.md).
 
-![Every hair style, facial hair, accessory and shape](docs/preview.png)
+![Layout Avatars: free illustrated avatars for your next project](docs/banner.png)
 
 ## Use the API
 
