@@ -2,8 +2,11 @@ name = "layout-avatars"
 main = "src/worker.ts"
 compatibility_date = "2026-12-01"
 
-# Pick the public address once it is decided, for example:
-# routes = [{ pattern = "avatars.layoutsupply.com", custom_domain = true }]
+# The public address. Apps save avatar URLs for years, so never change it.
+routes = [{ pattern = "layoutavatars.layoutsupply.com", custom_domain = true }]
+
+# Serve only from the address above, so every avatar has one URL.
+workers_dev = false
 
 # Safeguard against apps calling the API for every preview while a user edits.
 # Keep limit and period in step with RATE_LIMIT in src/app.ts. Period must be 10 or 60.

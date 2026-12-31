@@ -193,8 +193,8 @@ export function traitsToOptions(traits: Traits): AvatarOptions {
 }
 
 export interface UrlOptions {
-  /** Where the API is hosted, for example https://avatars.example.com */
-  baseUrl: string;
+  /** Where the API is hosted. Defaults to https://layoutavatars.layoutsupply.com */
+  baseUrl?: string;
   format?: 'svg' | 'png';
 }
 
@@ -203,11 +203,14 @@ const URL_KEYS = [
   'facialHair', 'facialHairProbability', 'accessories', 'accessoriesProbability', 'shape', 'size',
 ] as const;
 
+/** The public Layout Avatars API. */
+export const API_URL = 'https://layoutavatars.layoutsupply.com';
+
 /**
  * Builds the API URL for an avatar. Keys always come in the same order, so the same
  * avatar always gets the same URL, and browsers can reuse their cached copy.
  */
-export function avatarUrl(options: AvatarOptions, { baseUrl, format = 'svg' }: UrlOptions): string {
+export function avatarUrl(options: AvatarOptions, { baseUrl = API_URL, format = 'svg' }: UrlOptions = {}): string {
   if (!baseUrl) throw new Error('avatarUrl needs a baseUrl: the address the API is hosted at');
   const q = new URLSearchParams();
   for (const key of URL_KEYS) {
@@ -278,7 +281,7 @@ export interface AvatarEditor {
   /** The current avatar as an SVG string, drawn locally. */
   svg(): string;
   /** The API URL for the current avatar. Call it once, when the user saves. */
-  url(options: UrlOptions): string;
+  url(options?: UrlOptions): string;
 }
 
 /**

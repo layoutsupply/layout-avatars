@@ -12,10 +12,10 @@ Designed and built by Yomal Karunanayake for Layout Supply.
 Put the URL in an image tag. No sign-up or key is needed.
 
 ```html
-<img src="https://API_URL/v1/svg?seed=alice" alt="" width="64" height="64">
+<img src="https://layoutavatars.layoutsupply.com/v1/svg?seed=alice" alt="" width="64" height="64">
 ```
 
-`API_URL` is a placeholder until the API is deployed.
+Try it: [layoutavatars.layoutsupply.com/v1/svg?seed=alice](https://layoutavatars.layoutsupply.com/v1/svg?seed=alice)
 
 | Route | Returns |
 | --- | --- |
@@ -47,7 +47,7 @@ It has no dependencies and runs in browsers, Node, Deno, Bun and edge runtimes.
 Use something unique and permanent about each user as the seed, usually their user ID. Each user then gets one avatar, picked at random from millions of combinations, and keeps it: the same face on every page, device and visit. You don't need to store or upload any image.
 
 ```js
-const avatarUrl = `https://API_URL/v1/svg?seed=${encodeURIComponent(user.id)}`;
+const avatarUrl = `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURIComponent(user.id)}`;
 ```
 
 ### As a fallback profile picture
@@ -55,7 +55,7 @@ const avatarUrl = `https://API_URL/v1/svg?seed=${encodeURIComponent(user.id)}`;
 Show the user's own photo, or their Layout Avatar if they haven't uploaded one.
 
 ```jsx
-<img src={user.photoUrl ?? `https://API_URL/v1/svg?seed=${encodeURIComponent(user.id)}`} alt="" />
+<img src={user.photoUrl ?? `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURIComponent(user.id)}`} alt="" />
 ```
 
 ### Saved at sign-up
@@ -64,7 +64,7 @@ Save the URL on the user's profile when the account is created. From then on it 
 
 ```js
 await db.users.update(user.id, {
-  avatarUrl: `https://API_URL/v1/svg?seed=${encodeURIComponent(user.id)}`,
+  avatarUrl: `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURIComponent(user.id)}`,
 });
 ```
 
@@ -136,7 +136,7 @@ function AvatarPicker({ current, onSave }) {
 
 The first face in each set is the one currently chosen, so a user never loses the one they had while browsing.
 
-Browsing makes no API requests at all. Once saved, show the avatar anywhere with `https://API_URL/v1/svg?seed=${user.avatarSeed}`.
+Browsing makes no API requests at all. Once saved, show the avatar anywhere with `https://layoutavatars.layoutsupply.com/v1/svg?seed=${user.avatarSeed}`.
 
 ### Let users customise their avatar
 
@@ -158,8 +158,8 @@ editor.shuffle();           // a random new avatar, also drawn in the app
 editor.reset();             // back to where they started
 
 // Only when the user presses Save:
-await db.users.update(user.id, { avatarUrl: editor.url({ baseUrl: 'https://API_URL' }) });
-// https://API_URL/v1/svg?hair=updo&hairColor=F15E49&skinColor=D4995C&...&accessoriesProbability=0
+await db.users.update(user.id, { avatarUrl: editor.url() });
+// https://layoutavatars.layoutsupply.com/v1/svg?hair=updo&hairColor=F15E49&skinColor=D4995C&...&accessoriesProbability=0
 ```
 
 To reopen a saved avatar for editing, keep its traits with the URL and pass them back in: `createAvatarEditor(savedTraits)`.

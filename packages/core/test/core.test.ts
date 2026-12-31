@@ -208,3 +208,10 @@ describe('createAvatarEditor', () => {
     expect(createAvatarEditor(saved).traits).toEqual(saved);
   });
 });
+
+describe('API address', () => {
+  it('defaults to the public API', () => {
+    expect(avatarUrl({ seed: 'alice' })).toBe('https://layoutavatars.layoutsupply.com/v1/svg?seed=alice');
+    expect(createAvatarEditor({ seed: 'alice' }).url().startsWith('https://layoutavatars.layoutsupply.com/v1/svg?')).toBe(true);
+  });
+});
