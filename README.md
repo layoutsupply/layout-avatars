@@ -246,7 +246,7 @@ Apps rely on the same URL always returning the same avatar. A snapshot test chec
 
 **Artwork: [Layout Avatars Artwork Licence](LICENSE-ARTWORK.md).** The illustrations are © Yomal Karunanayake (Layout Supply).
 
-- **Free to use:** show generated avatars in any app, website or product, including commercial ones, as profile pictures, placeholders or user icons. Credit is optional and appreciated.
+- **Free to use:** show generated avatars in any app, website or product, including commercial ones, as profile pictures, placeholders or user icons. Credit is optional and appreciated, for example "Avatars by Layout Avatars from Layout Supply".
 - **Not allowed:** copying or extracting the illustrations to use elsewhere, selling or redistributing them (such as icon packs or merchandise), building another avatar generator with them, changing them into new designs, or training AI models on them.
 
 Read [LICENSE-ARTWORK.md](LICENSE-ARTWORK.md) for the full terms. For other uses, email hello@layoutsupply.com.

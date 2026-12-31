@@ -24,7 +24,7 @@ You may, free of charge, in personal and commercial projects:
 4. Store and cache Avatars as part of running your app, website or service.
 5. Show Avatars in screenshots, demos, documentation and marketing of your app, website or service.
 
-Credit is optional and appreciated, for example: "Avatars by Layout Avatars".
+Credit is optional and appreciated, for example: "Avatars by Layout Avatars from Layout Supply".
 
 ## What you may not do
 
