@@ -20,11 +20,13 @@ Put the URL in an image tag. No sign-up or key is needed.
 | Route | Returns |
 | --- | --- |
 | `GET /v1/svg?seed=…` | The avatar as SVG |
-| `GET /v1/png?seed=…&size=256` | The avatar as PNG, 16 to 1024 pixels |
+| `GET /v1/png?seed=…&size=256` | The avatar as PNG, 16 to 256 pixels |
 | `GET /v1/json?seed=…` | The parts and colours the seed picks |
 | `GET /v1/options` | Every option and the values it accepts |
 
 Responses are cached for a year, because the output for a URL never changes.
+
+PNG is capped at 256 pixels so each request stays within the CPU limit of Cloudflare's free plan. SVG scales to any size, so use it when you need larger avatars.
 
 ## Use the library
 
@@ -57,7 +59,7 @@ Every option is optional. Lists can be comma-separated or repeated in a URL: `ha
 | `accessories` | `glasses`, `roundGlasses`, `earrings`, `headband` | All |
 | `accessoriesProbability` | 0 to 100 | 25, or 100 when `accessories` is set |
 | `shape` | `circle`, `rounded`, `square` | `circle` |
-| `size` | 16 to 1024 | SVG: scalable. PNG: 256 |
+| `size` | SVG: 16 to 1024. PNG: 16 to 256 | SVG: scalable. PNG: 256 |
 
 Narrowing one option never changes what the seed picks for the others. For example, `seed=alice&hair=bald` is Alice with no hair, not a different person.
 

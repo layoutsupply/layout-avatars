@@ -8,6 +8,10 @@ const PROBABILITIES = ['facialHairProbability', 'accessoriesProbability'] as con
 /** Output never changes for a URL, so browsers and the CDN can keep it for a year. */
 const CACHE = 'public, max-age=31536000, immutable';
 
+/** PNG rendering above 256 px goes over the 10 ms CPU limit of Cloudflare's free plan. */
+export const MAX_PNG_SIZE = 256;
+const MAX_SVG_SIZE = 1024;
+
 export type PngRenderer = (svg: string, size: number) => Promise<Uint8Array>;
 
 class BadRequest extends Error {}
@@ -45,11 +49,11 @@ export function parseQuery(url: URL): AvatarOptions {
   return options;
 }
 
-function parseSize(url: URL, fallback: number | undefined): number | undefined {
+function parseSize(url: URL, fallback: number | undefined, max: number): number | undefined {
   const raw = url.searchParams.get('size');
   if (raw === null) return fallback;
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < 16 || n > 1024) throw new BadRequest('size must be a whole number from 16 to 1024');
+  if (!Number.isInteger(n) || n < 16 || n > max) throw new BadRequest(`size must be a whole number from 16 to ${max}`);
   return n;
 }
 
@@ -78,7 +82,7 @@ export function createApp(renderPng?: PngRenderer) {
       ...schema,
       facialHairProbability: { min: 0, max: 100, default: 30 },
       accessoriesProbability: { min: 0, max: 100, default: 25 },
-      size: { min: 16, max: 1024, default: { svg: null, png: 256 } },
+      size: { min: 16, svg: { max: MAX_SVG_SIZE, default: null }, png: { max: MAX_PNG_SIZE, default: MAX_PNG_SIZE } },
     }, 200, { 'Cache-Control': 'public, max-age=3600' }),
   );
 
@@ -89,14 +93,14 @@ export function createApp(renderPng?: PngRenderer) {
 
   app.get('/v1/svg', (c) => {
     const url = new URL(c.req.url);
-    const svg = createAvatar({ ...parseQuery(url), size: parseSize(url, undefined) });
+    const svg = createAvatar({ ...parseQuery(url), size: parseSize(url, undefined, MAX_SVG_SIZE) });
     return c.body(svg, 200, { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': CACHE });
   });
 
   app.get('/v1/png', async (c) => {
     if (!renderPng) return c.json({ error: 'PNG is not available on this server' }, 501);
     const url = new URL(c.req.url);
-    const size = parseSize(url, 256)!;
+    const size = parseSize(url, MAX_PNG_SIZE, MAX_PNG_SIZE)!;
     const png = await renderPng(createAvatar(parseQuery(url)), size);
     return c.body(new Uint8Array(png), 200, { 'Content-Type': 'image/png', 'Cache-Control': CACHE });
   });

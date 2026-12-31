@@ -42,7 +42,8 @@ describe('GET /v1/svg', () => {
     ['/v1/svg?skinColor=red', 'Unknown skinColor: red'],
     ['/v1/svg?shape=star', 'Unknown shape: star'],
     ['/v1/svg?facialHairProbability=150', 'facialHairProbability must be'],
-    ['/v1/svg?size=5000', 'size must be'],
+    ['/v1/svg?size=5000', 'size must be a whole number from 16 to 1024'],
+    ['/v1/png?size=512', 'size must be a whole number from 16 to 256'],
   ])('rejects %s', async (path, message) => {
     const res = await get(path);
     expect(res.status).toBe(400);
@@ -60,6 +61,13 @@ describe('GET /v1/png', () => {
     const view = new DataView(png.buffer);
     expect(view.getUint32(16)).toBe(128); // width
     expect(view.getUint32(20)).toBe(128); // height
+  });
+});
+
+describe('GET /v1/png defaults', () => {
+  it('uses 256 px when no size is given', async () => {
+    const png = new Uint8Array(await (await get('/v1/png?seed=alice')).arrayBuffer());
+    expect(new DataView(png.buffer).getUint32(16)).toBe(256);
   });
 });
 
