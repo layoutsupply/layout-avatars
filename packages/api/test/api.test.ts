@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
-import { createAvatar } from '@layoutsupply/avatars';
+import { avatarUrl, createAvatar, createAvatarEditor } from '@layoutsupply/avatars';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp, type RateLimiter } from '../src/app.js';
+import { withEdgeCache, type EdgeCache } from '../src/cache.js';
 
 const require = createRequire(import.meta.url);
 
@@ -42,7 +43,7 @@ describe('GET /v1/svg', () => {
     ['/v1/svg?skinColor=red', 'Unknown skinColor: red'],
     ['/v1/svg?shape=star', 'Unknown shape: star'],
     ['/v1/svg?facialHairProbability=150', 'facialHairProbability must be'],
-    ['/v1/svg?size=5000', 'size must be a whole number from 16 to 1024'],
+    ['/v1/svg?seed=a&size=5000', 'size must be a whole number from 16 to 1024'],
     ['/v1/png?size=512', 'size must be a whole number from 16 to 256'],
   ])('rejects %s', async (path, message) => {
     const res = await get(path);
@@ -133,5 +134,89 @@ describe('rate limiting', () => {
 
   it('allows everything when no limiter is bound', async () => {
     expect((await req('/v1/svg?seed=a', {})).status).toBe(200);
+  });
+});
+
+describe('seed', () => {
+  it.each([
+    ['/v1/svg', 'Add a seed'],
+    ['/v1/svg?size=64', 'Add a seed'],
+    ['/v1/svg?shape=rounded', 'Add a seed'],
+    ['/v1/svg?seed=', 'seed is empty'],
+    ['/v1/svg?seed=undefined', 'seed is "undefined"'],
+    ['/v1/json?seed=null', 'seed is "null"'],
+    ['/v1/png?seed=%20', 'seed is empty'],
+  ])('rejects %s, which would give every user the same face', async (path, message) => {
+    const res = await get(path);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toContain(message);
+  });
+
+  it('allows a customised avatar URL, which lists its parts instead of a seed', async () => {
+    const editor = createAvatarEditor({ seed: 'alice' });
+    editor.set('hair', 'curly');
+    const url = new URL(editor.url());
+    expect(url.searchParams.has('seed')).toBe(false);
+    const res = await get(url.pathname + url.search);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(editor.svg());
+  });
+});
+
+describe('none', () => {
+  it('facialHair=none and accessories=none turn them off', async () => {
+    const a = await (await get('/v1/svg?seed=a&facialHair=none&accessories=none')).text();
+    expect(a).toBe(createAvatar({ seed: 'a', facialHairProbability: 0, accessoriesProbability: 0 }));
+    const t = (await (await get('/v1/json?seed=a&facialHair=none')).json()) as { facialHair: unknown };
+    expect(t.facialHair).toBeNull();
+  });
+
+  it('refuses none mixed with other values', async () => {
+    const res = await get('/v1/svg?seed=a&facialHair=none,goatee');
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('edge cache', () => {
+  const memoryCache = () => {
+    const store = new Map<string, Response>();
+    const cache: EdgeCache = {
+      match: async (r) => store.get(r.url)?.clone(),
+      put: async (r, res) => void store.set(r.url, res),
+    };
+    return { store, cache };
+  };
+  const ctx = () => {
+    const waits: Promise<unknown>[] = [];
+    return { waits, ctx: { waitUntil: (p: Promise<unknown>) => waits.push(p), passThroughOnException() {} } as unknown as ExecutionContext };
+  };
+
+  it('serves a repeat request from the cache without running the app', async () => {
+    const { store, cache } = memoryCache();
+    let runs = 0;
+    const fetch = withEdgeCache((req) => { runs++; return app.fetch(req); }, () => cache);
+    const url = avatarUrl({ seed: 'cached' }, { baseUrl: 'http://localhost' });
+
+    const c1 = ctx();
+    const first = await fetch(new Request(url), {}, c1.ctx);
+    await Promise.all(c1.waits);
+    expect(first.headers.get('x-cache')).toBe('MISS');
+    expect(store.size).toBe(1);
+
+    const second = await fetch(new Request(url), {}, ctx().ctx);
+    expect(second.headers.get('x-cache')).toBe('HIT');
+    expect(await second.text()).toBe(createAvatar({ seed: 'cached' }));
+    expect(runs).toBe(1);
+  });
+
+  it('never caches errors, or routes other than the avatars', async () => {
+    const { store, cache } = memoryCache();
+    const fetch = withEdgeCache((req) => app.fetch(req), () => cache);
+    for (const path of ['/v1/svg?seed=a&hair=mohawk', '/v1/options', '/']) {
+      const c = ctx();
+      await fetch(new Request(`http://localhost${path}`), {}, c.ctx);
+      await Promise.all(c.waits);
+    }
+    expect(store.size).toBe(0);
   });
 });

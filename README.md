@@ -26,7 +26,7 @@ Try it: [layoutavatars.layoutsupply.com/v1/svg?seed=alice](https://layoutavatars
 
 Responses are cached for a year, because the output for a URL never changes.
 
-PNG is capped at 256 pixels so each request stays within the CPU limit of Cloudflare's free plan. SVG scales to any size, so use it when you need larger avatars.
+PNG is capped at 256 pixels so each request stays within the CPU limit of Cloudflare's free plan. On high-resolution screens that keeps PNGs sharp up to 128 pixels on the page. SVG scales to any size and is sharp on every screen, so use it whenever you can.
 
 ## Use the library
 
@@ -52,21 +52,29 @@ const avatarUrl = `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeUR
 
 ### As a fallback profile picture
 
-Show the user's own photo, or their Layout Avatar if they haven't uploaded one.
+Show the user's own photo, or their Layout Avatar if they haven't uploaded one or their photo fails to load.
 
 ```jsx
-<img src={user.photoUrl ?? `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURIComponent(user.id)}`} alt="" />
+const avatar = `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURIComponent(user.id)}`;
+
+<img
+  src={user.photoUrl ?? avatar}
+  onError={(e) => { if (e.currentTarget.src !== avatar) e.currentTarget.src = avatar; }}
+  alt=""
+/>
 ```
 
-### Saved at sign-up
+### Saved on the profile
 
-Save the URL on the user's profile when the account is created. From then on it works like any other profile picture URL.
+Save the seed on the user's profile, and build the URL when you show it. Then you can change your app's style later, such as switching every avatar to `shape=rounded`, and every user's avatar follows.
 
 ```js
-await db.users.update(user.id, {
-  avatarUrl: `https://layoutavatars.layoutsupply.com/v1/svg?seed=${encodeURIComponent(user.id)}`,
-});
+await db.users.update(user.id, { avatarSeed: user.id });
+
+const url = avatarUrl({ seed: user.avatarSeed, shape: 'rounded' }); // from @layoutsupply/avatars
 ```
+
+If you'd rather keep a plain image URL, you can save the whole URL instead. It works like any other profile picture URL, but its style is fixed from then on.
 
 ## Let users choose their avatar
 
@@ -143,7 +151,7 @@ Browsing makes no API requests at all. Once saved, show the avatar anywhere with
 Users can also start from their avatar and change single parts, such as their skin tone, hair or glasses. `createAvatarEditor()` keeps all of this in your app: every preview is drawn locally, and only `url()` points at the API, for saving the final choice.
 
 ```js
-import { createAvatarEditor } from '@layoutsupply/avatars';
+import { avatarUrl, createAvatarEditor, traitsToOptions } from '@layoutsupply/avatars';
 
 const editor = createAvatarEditor({ seed: user.avatarSeed ?? user.id });
 
@@ -158,11 +166,14 @@ editor.shuffle();           // a random new avatar, also drawn in the app
 editor.reset();             // back to where they started
 
 // Only when the user presses Save:
-await db.users.update(user.id, { avatarUrl: editor.url() });
+await db.users.update(user.id, { avatarTraits: editor.traits });
+
+// Wherever you show it:
+const url = avatarUrl(traitsToOptions(user.avatarTraits));
 // https://layoutavatars.layoutsupply.com/v1/svg?hair=updo&hairColor=F15E49&skinColor=D4995C&...&accessoriesProbability=0
 ```
 
-To reopen a saved avatar for editing, keep its traits with the URL and pass them back in: `createAvatarEditor(savedTraits)`.
+Saving the traits lets you reopen the avatar for editing with `createAvatarEditor(user.avatarTraits)`, and add your app's style when you build the URL. `editor.url()` gives the same URL in one step if you'd rather save that.
 
 | Trait | Choices in `editor.choices` |
 | --- | --- |
@@ -179,6 +190,7 @@ If you'd rather build your own editor, `getTraits()`, `traitsToOptions()` and `a
 
 ### Good to know
 
+- **Check the seed is there.** A URL with no seed, or a seed of `undefined` or `null`, gets a `400` with a message, because every user would otherwise get the same face. This usually means the user ID wasn't loaded yet.
 - **Don't use email addresses as seeds.** The seed is part of a public URL, so it shows up in browser history, logs and page source. Use the user ID, or a hash of the email.
 - **The same seed gives the same face in every app.** Add a prefix of your own, such as `seed=myapp-${user.id}`, if you don't want your users to share faces with users of other apps.
 - **Options give your whole app one style.** For example, `&shape=rounded&backgroundColor=transparent` applies to every user, while each user's face stays their own.
@@ -188,7 +200,7 @@ If you'd rather build your own editor, `getTraits()`, `traitsToOptions()` and `a
 
 The API is free. To keep it that way for everyone, each address can request up to **120 new avatars every 10 seconds**. Over that, the API answers `429 Too Many Requests` with a `Retry-After` header, and serves avatars again once the 10 seconds are up.
 
-This is plenty for showing avatars, because browsers keep each avatar for a year and only new URLs count. It only gets in the way of apps that load a preview from the API for every change while a user edits, so draw previews in your app with `createAvatar()` or `createAvatarEditor()`.
+This is plenty for showing avatars, because browsers keep each avatar for a year, and avatars already in Cloudflare's cache don't count. It only gets in the way of apps that load a preview from the API for every change while a user edits, so draw previews in your app with `createAvatar()` or `createAvatarEditor()`.
 
 If you need more, install `@layoutsupply/avatars` and generate avatars in your own app or server. It gives exactly the same avatars, with no limit.
 
@@ -198,15 +210,15 @@ Every option is optional. Lists can be comma-separated or repeated in a URL: `ha
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `seed` | Any string | Empty string |
+| `seed` | Any string. Required, unless the URL lists the parts, as a customised avatar's does | |
 | `hair` | `fluffy`, `long`, `updo`, `swoop`, `short`, `headscarf`, `bald`, `framed`, `curly`, `sidePart`, `spiky`, `ponytail`, `curls`, `straight`, `shoulder` | All |
 | `hairColor` | Any 6-digit hex colour | 12 built-in colours |
 | `skinColor` | Any 6-digit hex colour | 12 built-in tones |
 | `clothingColor` | Any 6-digit hex colour | 15 built-in colours |
 | `backgroundColor` | Any 6-digit hex colour, or `transparent` | 7 built-in colours |
-| `facialHair` | `fullBeard`, `chinBeard`, `goatee`, `mustache` | All |
+| `facialHair` | `fullBeard`, `chinBeard`, `goatee`, `mustache`, or `none` | All |
 | `facialHairProbability` | 0 to 100 | 30, or 100 when `facialHair` is set |
-| `accessories` | `glasses`, `roundGlasses`, `earrings`, `headband` | All |
+| `accessories` | `glasses`, `roundGlasses`, `earrings`, `headband`, or `none` | All |
 | `accessoriesProbability` | 0 to 100 | 25, or 100 when `accessories` is set |
 | `shape` | `circle`, `rounded`, `square` | `circle` |
 | `size` | SVG: 16 to 1024. PNG: 16 to 256 | SVG: scalable. PNG: 256 |

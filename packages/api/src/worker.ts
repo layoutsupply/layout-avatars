@@ -2,7 +2,8 @@
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 // Wrangler bundles .wasm imports as a WebAssembly.Module.
 import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
-import { createApp } from './app.js';
+import { createApp, type Env } from './app.js';
+import { withEdgeCache } from './cache.js';
 
 let ready: Promise<void> | undefined;
 
@@ -12,4 +13,6 @@ const app = createApp(async (svg, size) => {
   return new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng();
 });
 
-export default app;
+export default {
+  fetch: withEdgeCache<Env>((request, env, ctx) => app.fetch(request, env, ctx), () => caches.default),
+};

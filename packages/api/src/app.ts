@@ -28,14 +28,30 @@ export const RATE_LIMIT = { requests: 120, seconds: 10 };
 
 class BadRequest extends Error {}
 
+/** Seeds an app sends by mistake when the user ID is missing. Every user would get the same face. */
+const MISSING_SEEDS = new Set(['', 'undefined', 'null']);
+const NONE_PROBABILITY = { facialHair: 'facialHairProbability', accessories: 'accessoriesProbability' } as const;
+
 /** Reads options from the query string. Lists may be comma-separated or repeated: hair=bun,long or hair=bun&hair=long. */
 export function parseQuery(url: URL): AvatarOptions {
   const q = url.searchParams;
-  const options: AvatarOptions = { seed: q.get('seed') ?? '' };
+  const seed = q.get('seed');
+  if (seed !== null && MISSING_SEEDS.has(seed.trim().toLowerCase())) {
+    throw new BadRequest(
+      `seed is ${seed.trim() ? `"${seed}"` : 'empty'}, so every user would get the same avatar. Pass something unique to each user, such as their user ID.`,
+    );
+  }
+  const options: AvatarOptions = { seed: seed ?? '' };
+  const none: Array<keyof typeof NONE_PROBABILITY> = [];
 
   for (const key of LISTS) {
     const values = q.getAll(key).flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean);
     if (!values.length) continue;
+    if ((key === 'facialHair' || key === 'accessories') && values.includes('none')) {
+      if (values.length > 1) throw new BadRequest(`${key}=none can't be combined with other ${key} values`);
+      none.push(key);
+      continue;
+    }
     const bad = values.filter((v) => !isValid(key, v));
     if (bad.length) {
       const allowed = key.endsWith('Color') ? '6-digit hex colours' : schema[key].join(', ');
@@ -52,10 +68,18 @@ export function parseQuery(url: URL): AvatarOptions {
     options[key] = n;
   }
 
+  // facialHair=none is the same as facialHairProbability=0.
+  for (const key of none) options[NONE_PROBABILITY[key]] = 0;
+
   const shape = q.get('shape');
   if (shape !== null) {
     if (!(schema.shape as string[]).includes(shape)) throw new BadRequest(`Unknown shape: ${shape}. Allowed: ${schema.shape.join(', ')}`);
     options.shape = shape as Shape;
+  }
+
+  // A customised avatar lists its parts instead of a seed. A URL with neither is a mistake.
+  if (seed === null && !LISTS.some((k) => q.has(k))) {
+    throw new BadRequest('Add a seed, such as ?seed=alice. Use something unique to each user, such as their user ID.');
   }
 
   return options;
@@ -112,6 +136,7 @@ export function createApp(renderPng?: PngRenderer) {
       ...schema,
       facialHairProbability: { min: 0, max: 100, default: 30 },
       accessoriesProbability: { min: 0, max: 100, default: 25 },
+      none: 'facialHair=none and accessories=none turn them off',
       size: { min: 16, svg: { max: MAX_SVG_SIZE, default: null }, png: { max: MAX_PNG_SIZE, default: MAX_PNG_SIZE } },
     }, 200, { 'Cache-Control': 'public, max-age=3600' }),
   );
