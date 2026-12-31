@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import { createAvatar } from '@layoutsupply/avatars';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/app.js';
+import { createApp, type RateLimiter } from '../src/app.js';
 
 const require = createRequire(import.meta.url);
 
@@ -97,5 +97,41 @@ describe('URLs from avatarUrl', () => {
     const res = await app.request(url);
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(createAvatar(traitsToOptions(traits)));
+  });
+});
+
+describe('rate limiting', () => {
+  const limiter = (allow: boolean, seen: string[] = []): RateLimiter => ({
+    limit: async ({ key }) => {
+      seen.push(key);
+      return { success: allow };
+    },
+  });
+  const req = (path: string, env: object) =>
+    app.request(`http://localhost${path}`, { headers: { 'cf-connecting-ip': '203.0.113.7' } }, env);
+
+  it('allows requests under the limit, counted per address', async () => {
+    const seen: string[] = [];
+    const res = await req('/v1/svg?seed=a', { RATE_LIMITER: limiter(true, seen) });
+    expect(res.status).toBe(200);
+    expect(seen).toEqual(['203.0.113.7']);
+  });
+
+  it('returns 429 with a tip over the limit, and is never cached', async () => {
+    const res = await req('/v1/svg?seed=a', { RATE_LIMITER: limiter(false) });
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe('10');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    const body = (await res.json()) as { error: string; tip: string };
+    expect(body.error).toContain('Too many requests');
+    expect(body.tip).toContain('createAvatarEditor');
+  });
+
+  it('does not limit the index page', async () => {
+    expect((await req('/', { RATE_LIMITER: limiter(false) })).status).toBe(200);
+  });
+
+  it('allows everything when no limiter is bound', async () => {
+    expect((await req('/v1/svg?seed=a', {})).status).toBe(200);
   });
 });

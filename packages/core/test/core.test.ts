@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avatarUrl, createAvatar, getLayers, getTraits, isValid, randomSeed, schema, traitsToOptions } from '../src/index.js';
+import { avatarUrl, createAvatar, createAvatarEditor, getLayers, getTraits, isValid, randomSeed, schema, toDataUri, traitsToOptions } from '../src/index.js';
 
 describe('createAvatar', () => {
   it('returns the same SVG for the same seed', () => {
@@ -152,5 +152,59 @@ describe('avatarUrl', () => {
 
   it('needs a baseUrl', () => {
     expect(() => avatarUrl({ seed: 'x' }, { baseUrl: '' })).toThrow('baseUrl');
+  });
+});
+
+describe('createAvatarEditor', () => {
+  const baseUrl = 'https://avatars.example.com';
+
+  it('starts from the seed and draws previews locally', () => {
+    const editor = createAvatarEditor({ seed: 'alice' });
+    expect(editor.traits).toEqual(getTraits({ seed: 'alice' }));
+    expect(editor.preview()).toBe(toDataUri(createAvatar({ seed: 'alice' })));
+    expect(editor.preview().startsWith('data:image/svg+xml')).toBe(true);
+    expect(editor.preview()).not.toContain('example.com');
+  });
+
+  it('changes one trait at a time', () => {
+    const editor = createAvatarEditor({ seed: 'alice' });
+    const before = editor.traits;
+    editor.set('hair', 'bald');
+    editor.set('hairColor', '#ff0000');
+    editor.set('accessories', null);
+    expect(editor.traits).toEqual({ ...before, hair: 'bald', hairColor: 'FF0000', accessories: null });
+  });
+
+  it('refuses values a trait does not accept', () => {
+    const editor = createAvatarEditor({ seed: 'alice' });
+    expect(() => editor.set('hair', 'mohawk')).toThrow('Unknown hair');
+    expect(() => editor.set('skinColor', 'red')).toThrow('Unknown skinColor');
+    expect(() => editor.set('hair', null as unknown as string)).toThrow('Unknown hair');
+  });
+
+  it('shuffles and resets', () => {
+    const editor = createAvatarEditor({ seed: 'alice', shape: 'rounded' });
+    const start = editor.traits;
+    const seen = new Set<string>();
+    for (let i = 0; i < 10; i++) {
+      editor.shuffle();
+      seen.add(JSON.stringify(editor.traits));
+      expect(editor.traits.shape).toBe('rounded');
+    }
+    expect(seen.size).toBeGreaterThan(5);
+    editor.reset();
+    expect(editor.traits).toEqual(start);
+  });
+
+  it('gives the API URL only for saving, matching the preview', () => {
+    const editor = createAvatarEditor({ seed: 'alice' });
+    editor.set('hair', 'updo');
+    expect(editor.url({ baseUrl })).toBe(avatarUrl(traitsToOptions(editor.traits), { baseUrl }));
+    expect(editor.svg()).toBe(createAvatar(traitsToOptions(editor.traits)));
+  });
+
+  it('can reopen a saved customised avatar', () => {
+    const saved = { ...getTraits({ seed: 'bob' }), hair: 'curly', facialHair: null };
+    expect(createAvatarEditor(saved).traits).toEqual(saved);
   });
 });

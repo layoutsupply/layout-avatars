@@ -254,3 +254,67 @@ export function createAvatar(options: AvatarOptions = {}): string {
     `<g clip-path="url(#${id})">${body}</g></svg>`
   );
 }
+
+/** Turns an SVG string into a data URI for an <img> tag, so it shows without any network request. */
+export function toDataUri(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+export type EditableTrait = keyof Traits;
+
+export interface AvatarEditor {
+  /** The avatar's current parts and colours. */
+  readonly traits: Traits;
+  /** The values each trait accepts. facialHair and accessories also take null for none. */
+  readonly choices: typeof schema;
+  /** Changes one trait. Throws on a value the trait doesn't accept. */
+  set<K extends EditableTrait>(trait: K, value: Traits[K]): void;
+  /** Swaps in a random new avatar. */
+  shuffle(): void;
+  /** Goes back to the avatar the editor started with. */
+  reset(): void;
+  /** The current avatar as a data URI, drawn locally. Use it for every preview. */
+  preview(): string;
+  /** The current avatar as an SVG string, drawn locally. */
+  svg(): string;
+  /** The API URL for the current avatar. Call it once, when the user saves. */
+  url(options: UrlOptions): string;
+}
+
+/**
+ * An avatar editor that draws every preview in the app, so trying out hair,
+ * colours and shuffles never sends a request to the API. Only url() points at
+ * the API, for saving the final choice.
+ */
+export function createAvatarEditor(start: AvatarOptions | Traits = {}): AvatarEditor {
+  const initial: Traits = 'skinColor' in start && typeof start.skinColor === 'string' && 'facialHair' in start
+    ? getTraits(traitsToOptions(start as Traits))
+    : getTraits(start as AvatarOptions);
+  let traits: Traits = { ...initial };
+  const draw = () => createAvatar(traitsToOptions(traits));
+
+  return {
+    get traits() {
+      return { ...traits };
+    },
+    choices: schema,
+    set(trait, value) {
+      const ok =
+        value === null
+          ? trait === 'facialHair' || trait === 'accessories'
+          : typeof value === 'string' && isValid(trait, value);
+      if (!ok) throw new Error(`Unknown ${trait}: ${String(value)}`);
+      const v = typeof value === 'string' && trait.endsWith('Color') ? value.replace(/^#/, '').toUpperCase() : value;
+      traits = { ...traits, [trait]: v };
+    },
+    shuffle() {
+      traits = { ...getTraits({ seed: randomSeed() }), shape: traits.shape };
+    },
+    reset() {
+      traits = { ...initial };
+    },
+    preview: () => toDataUri(draw()),
+    svg: draw,
+    url: (options) => avatarUrl(traitsToOptions(traits), options),
+  };
+}

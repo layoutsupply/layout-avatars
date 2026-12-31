@@ -73,22 +73,24 @@ await db.users.update(user.id, {
 If a user doesn't like the avatar they got, they can shuffle until they find one they do. A new seed gives a new face, so your app only needs to store one short seed per user. Nothing is stored on the Layout Avatars side.
 
 1. **At sign-up**, the seed is the user ID, so every user starts with an avatar.
-2. **When they shuffle**, show avatars for new random seeds. Nothing is saved yet.
+2. **When they shuffle**, draw avatars for new random seeds in your app. Nothing is saved yet, and nothing is sent to the API.
 3. **When they pick one**, save that seed on their profile. That face is theirs until they shuffle again.
 
-`randomSeed()` makes a new seed of 12 letters and digits, safe to put in a URL. Without the library, `crypto.randomUUID()` works just as well.
+`randomSeed()` makes a new seed of 12 letters and digits, safe to put in a URL.
+
+> **Draw previews in your app, not with the API.** `createAvatar()` and `toDataUri()` give exactly the same avatar as the API, with no network request. Only the avatar the user saves needs an API URL. The API limits how many new avatars one address can request (see [Fair use](#fair-use)), so loading every preview from it can fail for busy users.
 
 ### Shuffle one at a time
 
 ```js
-import { randomSeed } from '@layoutsupply/avatars';
+import { createAvatar, randomSeed, toDataUri } from '@layoutsupply/avatars';
 
-const avatarUrl = (seed) => `https://API_URL/v1/svg?seed=${seed}`;
+const draw = (seed) => toDataUri(createAvatar({ seed })); // drawn in the app
 let preview = user.avatarSeed ?? user.id;
 
 shuffleButton.onclick = () => {
   preview = randomSeed();
-  avatarImg.src = avatarUrl(preview);
+  avatarImg.src = draw(preview);
 };
 
 saveButton.onclick = async () => {
@@ -102,9 +104,9 @@ Showing several faces at once helps people find one they like faster. "Show more
 
 ```jsx
 import { useState } from 'react';
-import { randomSeed } from '@layoutsupply/avatars';
+import { createAvatar, randomSeed, toDataUri } from '@layoutsupply/avatars';
 
-const avatarUrl = (seed) => `https://API_URL/v1/svg?seed=${seed}`;
+const draw = (seed) => toDataUri(createAvatar({ seed })); // drawn in the app
 const freshSet = () => Array.from({ length: 9 }, () => randomSeed());
 
 function AvatarPicker({ current, onSave }) {
@@ -121,7 +123,7 @@ function AvatarPicker({ current, onSave }) {
             aria-pressed={seed === chosen}
             style={{ border: seed === chosen ? '3px solid #111' : '3px solid transparent', borderRadius: '50%', padding: 0 }}
           >
-            <img src={avatarUrl(seed)} width="64" height="64" alt="" />
+            <img src={draw(seed)} width="64" height="64" alt="" />
           </button>
         ))}
       </div>
@@ -134,35 +136,35 @@ function AvatarPicker({ current, onSave }) {
 
 The first face in each set is the one currently chosen, so a user never loses the one they had while browsing.
 
-Each shuffle loads a few small SVGs, which are quick and fit easily within the API's free limits. To avoid network requests altogether, render with `createAvatar({ seed })` in place of the URL.
+Browsing makes no API requests at all. Once saved, show the avatar anywhere with `https://API_URL/v1/svg?seed=${user.avatarSeed}`.
 
 ### Let users customise their avatar
 
-Users can also start from their avatar and change single parts, such as their skin tone, hair or glasses.
-
-1. `getTraits({ seed })` gives the parts and colours of their current avatar.
-2. Let the user change any of them. `schema` lists the values each one accepts.
-3. `traitsToOptions(traits)` fixes every part and colour, and `avatarUrl()` turns that into the API URL to save.
+Users can also start from their avatar and change single parts, such as their skin tone, hair or glasses. `createAvatarEditor()` keeps all of this in your app: every preview is drawn locally, and only `url()` points at the API, for saving the final choice.
 
 ```js
-import { avatarUrl, getTraits, schema, traitsToOptions } from '@layoutsupply/avatars';
+import { createAvatarEditor } from '@layoutsupply/avatars';
 
-const API = { baseUrl: 'https://API_URL' };
+const editor = createAvatarEditor({ seed: user.avatarSeed ?? user.id });
 
-// Their avatar as it is now
-let traits = getTraits({ seed: user.avatarSeed ?? user.id });
-// { hair: 'curly', hairColor: 'F15E49', skinColor: 'D4995C', clothingColor: '51A0D8',
-//   backgroundColor: 'DDEFFF', facialHair: null, accessories: 'glasses', shape: 'circle' }
+editor.traits;              // { hair: 'curly', hairColor: 'F15E49', skinColor: 'D4995C', ... }
+editor.choices.hair;        // ['fluffy', 'long', 'updo', ...]
 
-// The user changes their hair and takes off the glasses
-traits = { ...traits, hair: 'updo', accessories: null };
+editor.set('hair', 'updo');
+editor.set('accessories', null);  // take off the glasses
+avatarImg.src = editor.preview(); // drawn in the app, no request
 
-// Save the result
-await db.users.update(user.id, { avatarUrl: avatarUrl(traitsToOptions(traits), API) });
+editor.shuffle();           // a random new avatar, also drawn in the app
+editor.reset();             // back to where they started
+
+// Only when the user presses Save:
+await db.users.update(user.id, { avatarUrl: editor.url({ baseUrl: 'https://API_URL' }) });
 // https://API_URL/v1/svg?hair=updo&hairColor=F15E49&skinColor=D4995C&...&accessoriesProbability=0
 ```
 
-| Trait | Choices in `schema` |
+To reopen a saved avatar for editing, keep its traits with the URL and pass them back in: `createAvatarEditor(savedTraits)`.
+
+| Trait | Choices in `editor.choices` |
 | --- | --- |
 | `hair` | 15 styles, including `bald` |
 | `hairColor`, `skinColor`, `clothingColor` | The built-in colours, or any 6-digit hex colour |
@@ -171,9 +173,9 @@ await db.users.update(user.id, { avatarUrl: avatarUrl(traitsToOptions(traits), A
 | `accessories` | 4 accessories, or `null` for none |
 | `shape` | `circle`, `rounded` or `square` |
 
-A customised URL lists every part, so it doesn't depend on the seed and stays the same in later versions of the library.
+`set()` refuses values a trait doesn't accept, so a saved URL is always valid. A customised URL lists every part, so it doesn't depend on the seed and stays the same in later versions of the library.
 
-For live previews while the user edits, render with `createAvatar(traitsToOptions(traits))` in the browser. It gives the same SVG as the API, with no network request for each change. Only the saved avatar needs the API URL.
+If you'd rather build your own editor, `getTraits()`, `traitsToOptions()` and `avatarUrl()` are the pieces `createAvatarEditor()` uses.
 
 ### Good to know
 
@@ -181,6 +183,14 @@ For live previews while the user edits, render with `createAvatar(traitsToOption
 - **The same seed gives the same face in every app.** Add a prefix of your own, such as `seed=myapp-${user.id}`, if you don't want your users to share faces with users of other apps.
 - **Options give your whole app one style.** For example, `&shape=rounded&backgroundColor=transparent` applies to every user, while each user's face stays their own.
 - **Generate avatars without calling the API** by installing `@layoutsupply/avatars` and calling `createAvatar({ seed: user.id })`. It gives exactly the same avatar as the API.
+
+## Fair use
+
+The API is free. To keep it that way for everyone, each address can request up to **120 new avatars every 10 seconds**. Over that, the API answers `429 Too Many Requests` with a `Retry-After` header, and serves avatars again once the 10 seconds are up.
+
+This is plenty for showing avatars, because browsers keep each avatar for a year and only new URLs count. It only gets in the way of apps that load a preview from the API for every change while a user edits, so draw previews in your app with `createAvatar()` or `createAvatarEditor()`.
+
+If you need more, install `@layoutsupply/avatars` and generate avatars in your own app or server. It gives exactly the same avatars, with no limit.
 
 ## Options
 

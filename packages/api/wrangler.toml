@@ -4,3 +4,14 @@ compatibility_date = "2026-12-01"
 
 # Pick the public address once it is decided, for example:
 # routes = [{ pattern = "avatars.layoutsupply.com", custom_domain = true }]
+
+# Safeguard against apps calling the API for every preview while a user edits.
+# Keep limit and period in step with RATE_LIMIT in src/app.ts. Period must be 10 or 60.
+# If a deploy on the free plan rejects this block, remove it: the API then runs without a limit.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 120
+  period = 10

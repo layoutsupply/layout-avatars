@@ -14,6 +14,18 @@ const MAX_SVG_SIZE = 1024;
 
 export type PngRenderer = (svg: string, size: number) => Promise<Uint8Array>;
 
+/** Cloudflare's rate limiting binding. Leave it unbound and every request is allowed. */
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+export interface Env {
+  RATE_LIMITER?: RateLimiter;
+}
+
+/** Matches the limit in wrangler.toml. */
+export const RATE_LIMIT = { requests: 120, seconds: 10 };
+
 class BadRequest extends Error {}
 
 /** Reads options from the query string. Lists may be comma-separated or repeated: hair=bun,long or hair=bun&hair=long. */
@@ -58,9 +70,27 @@ function parseSize(url: URL, fallback: number | undefined, max: number): number 
 }
 
 export function createApp(renderPng?: PngRenderer) {
-  const app = new Hono();
+  const app = new Hono<{ Bindings: Env }>();
 
   app.use('*', cors({ origin: '*', allowMethods: ['GET', 'HEAD', 'OPTIONS'] }));
+
+  // A safeguard against apps that call the API for every preview while a user edits.
+  // Browsers cache each avatar for a year, so only new URLs count towards the limit.
+  app.use('/v1/*', async (c, next) => {
+    const limiter = c.env?.RATE_LIMITER;
+    if (!limiter) return next();
+    const key = c.req.header('cf-connecting-ip') ?? 'unknown';
+    const { success } = await limiter.limit({ key });
+    if (success) return next();
+    return c.json(
+      {
+        error: `Too many requests: the limit is ${RATE_LIMIT.requests} new avatars every ${RATE_LIMIT.seconds} seconds from one address.`,
+        tip: 'Draw previews in your app with createAvatar() or createAvatarEditor() from @layoutsupply/avatars, and only use the API URL for the avatar you save.',
+      },
+      429,
+      { 'Retry-After': String(RATE_LIMIT.seconds), 'Cache-Control': 'no-store' },
+    );
+  });
 
   app.onError((err, c) => {
     if (err instanceof BadRequest) return c.json({ error: err.message }, 400);
