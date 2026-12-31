@@ -67,6 +67,10 @@ await saveProfile({ avatarUrl: editor.url() }); // save once, when they're done
 
 Every option, the API routes, fair use and examples are in the [full README on GitHub](https://github.com/layoutsupply/layout-avatars#readme).
 
+## Support
+
+Layout Avatars is free. If it's useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/yomalkarunanayake).
+
 ## Licence
 
 - **Code:** MIT. See [LICENSE](LICENSE).

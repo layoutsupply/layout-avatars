@@ -301,6 +301,10 @@ assets/source   The original drawings
 
 Apps rely on the same URL always returning the same avatar. A snapshot test checks that known seeds don't change. If a change to the artwork or the random picks makes it fail, release it as a new major version with a new URL prefix such as `/v2/`, and keep `/v1/` unchanged.
 
+## Support
+
+Layout Avatars is free. If it's useful to you, you can [buy me a coffee on Ko-fi](https://ko-fi.com/yomalkarunanayake). Tips are optional and don't change the licence.
+
 ## Licence
 
 **Code: [MIT](LICENSE).** Use, change and share the code freely.
