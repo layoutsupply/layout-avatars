@@ -184,7 +184,7 @@ export const clothingColors: readonly string[] = [
 ];
 
 export const backgroundColors: readonly string[] = [
-  "ffffff",
+  "FFFFFF",
   "FFE3D3",
   "DDEFFF",
   "E5F6DF",

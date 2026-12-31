@@ -175,7 +175,51 @@ export function getLayers(t: Traits): Array<[name: string, svg: string]> {
   ];
 }
 
-const SEED_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+/**
+ * Turns traits into options that fix every part and colour, for saving a user's customised avatar.
+ * The result doesn't depend on the seed, so the avatar stays the same in later versions.
+ */
+export function traitsToOptions(traits: Traits): AvatarOptions {
+  return {
+    hair: [traits.hair],
+    hairColor: [traits.hairColor],
+    skinColor: [traits.skinColor],
+    clothingColor: [traits.clothingColor],
+    backgroundColor: [traits.backgroundColor],
+    ...(traits.facialHair ? { facialHair: [traits.facialHair] } : { facialHairProbability: 0 }),
+    ...(traits.accessories ? { accessories: [traits.accessories] } : { accessoriesProbability: 0 }),
+    shape: traits.shape,
+  };
+}
+
+export interface UrlOptions {
+  /** Where the API is hosted, for example https://avatars.example.com */
+  baseUrl: string;
+  format?: 'svg' | 'png';
+}
+
+const URL_KEYS = [
+  'seed', 'hair', 'hairColor', 'skinColor', 'clothingColor', 'backgroundColor',
+  'facialHair', 'facialHairProbability', 'accessories', 'accessoriesProbability', 'shape', 'size',
+] as const;
+
+/**
+ * Builds the API URL for an avatar. Keys always come in the same order, so the same
+ * avatar always gets the same URL, and browsers can reuse their cached copy.
+ */
+export function avatarUrl(options: AvatarOptions, { baseUrl, format = 'svg' }: UrlOptions): string {
+  if (!baseUrl) throw new Error('avatarUrl needs a baseUrl: the address the API is hosted at');
+  const q = new URLSearchParams();
+  for (const key of URL_KEYS) {
+    const v = options[key];
+    if (v === undefined || v === null || (key === 'shape' && v === 'circle')) continue;
+    q.set(key, Array.isArray(v) ? v.join(',') : String(v));
+  }
+  const query = q.toString().replace(/%2C/g, ',');
+  return `${baseUrl.replace(/\/+$/, '')}/v1/${format}${query ? `?${query}` : ''}`;
+}
+
+const SEED_CHARS ='abcdefghijklmnopqrstuvwxyz0123456789';
 
 /**
  * Makes a new random seed, for letting a user shuffle until they find an avatar they like.

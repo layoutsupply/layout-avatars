@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAvatar, getLayers, getTraits, isValid, randomSeed, schema } from '../src/index.js';
+import { avatarUrl, createAvatar, getLayers, getTraits, isValid, randomSeed, schema, traitsToOptions } from '../src/index.js';
 
 describe('createAvatar', () => {
   it('returns the same SVG for the same seed', () => {
@@ -117,5 +117,40 @@ describe('randomSeed', () => {
   it('gives a stable avatar once chosen', () => {
     const seed = randomSeed();
     expect(createAvatar({ seed })).toBe(createAvatar({ seed }));
+  });
+});
+
+describe('customising', () => {
+  it('traitsToOptions gives the same avatar, whatever the seed', () => {
+    for (let i = 0; i < 30; i++) {
+      const t = getTraits({ seed: `s${i}` });
+      const locked = traitsToOptions(t);
+      expect(getTraits({ ...locked, seed: 'anything' })).toEqual(t);
+      expect(createAvatar(locked)).toBe(createAvatar({ seed: `s${i}` }));
+    }
+  });
+
+  it('changing one trait changes only that part', () => {
+    const t = getTraits({ seed: 'alice' });
+    const changed = getTraits(traitsToOptions({ ...t, hair: 'bald', accessories: null }));
+    expect(changed).toEqual({ ...t, hair: 'bald', accessories: null });
+  });
+});
+
+describe('avatarUrl', () => {
+  const baseUrl = 'https://avatars.example.com/';
+
+  it('builds a short, readable URL', () => {
+    expect(avatarUrl({ seed: 'alice' }, { baseUrl })).toBe('https://avatars.example.com/v1/svg?seed=alice');
+    expect(avatarUrl({ seed: 'a b', hair: ['curly', 'long'], shape: 'rounded', size: 64 }, { baseUrl, format: 'png' }))
+      .toBe('https://avatars.example.com/v1/png?seed=a+b&hair=curly,long&shape=rounded&size=64');
+  });
+
+  it('gives the same URL whatever order the options are in', () => {
+    expect(avatarUrl({ hair: 'bald', seed: 'x' }, { baseUrl })).toBe(avatarUrl({ seed: 'x', hair: 'bald' }, { baseUrl }));
+  });
+
+  it('needs a baseUrl', () => {
+    expect(() => avatarUrl({ seed: 'x' }, { baseUrl: '' })).toThrow('baseUrl');
   });
 });

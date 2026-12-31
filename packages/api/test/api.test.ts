@@ -88,3 +88,14 @@ describe('GET /v1/json and /v1/options', () => {
     expect((await get('/nope')).status).toBe(404);
   });
 });
+
+describe('URLs from avatarUrl', () => {
+  it('return the customised avatar', async () => {
+    const { avatarUrl, getTraits, traitsToOptions, createAvatar } = await import('@layoutsupply/avatars');
+    const traits = { ...getTraits({ seed: 'alice' }), hair: 'curly', hairColor: 'F15E49', facialHair: null };
+    const url = avatarUrl(traitsToOptions(traits), { baseUrl: 'http://localhost' });
+    const res = await app.request(url);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(createAvatar(traitsToOptions(traits)));
+  });
+});

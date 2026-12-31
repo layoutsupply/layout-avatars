@@ -136,6 +136,45 @@ The first face in each set is the one currently chosen, so a user never loses th
 
 Each shuffle loads a few small SVGs, which are quick and fit easily within the API's free limits. To avoid network requests altogether, render with `createAvatar({ seed })` in place of the URL.
 
+### Let users customise their avatar
+
+Users can also start from their avatar and change single parts, such as their skin tone, hair or glasses.
+
+1. `getTraits({ seed })` gives the parts and colours of their current avatar.
+2. Let the user change any of them. `schema` lists the values each one accepts.
+3. `traitsToOptions(traits)` fixes every part and colour, and `avatarUrl()` turns that into the API URL to save.
+
+```js
+import { avatarUrl, getTraits, schema, traitsToOptions } from '@layoutsupply/avatars';
+
+const API = { baseUrl: 'https://API_URL' };
+
+// Their avatar as it is now
+let traits = getTraits({ seed: user.avatarSeed ?? user.id });
+// { hair: 'curly', hairColor: 'F15E49', skinColor: 'D4995C', clothingColor: '51A0D8',
+//   backgroundColor: 'DDEFFF', facialHair: null, accessories: 'glasses', shape: 'circle' }
+
+// The user changes their hair and takes off the glasses
+traits = { ...traits, hair: 'updo', accessories: null };
+
+// Save the result
+await db.users.update(user.id, { avatarUrl: avatarUrl(traitsToOptions(traits), API) });
+// https://API_URL/v1/svg?hair=updo&hairColor=F15E49&skinColor=D4995C&...&accessoriesProbability=0
+```
+
+| Trait | Choices in `schema` |
+| --- | --- |
+| `hair` | 15 styles, including `bald` |
+| `hairColor`, `skinColor`, `clothingColor` | The built-in colours, or any 6-digit hex colour |
+| `backgroundColor` | The built-in colours, any 6-digit hex colour, or `transparent` |
+| `facialHair` | 4 styles, or `null` for none |
+| `accessories` | 4 accessories, or `null` for none |
+| `shape` | `circle`, `rounded` or `square` |
+
+A customised URL lists every part, so it doesn't depend on the seed and stays the same in later versions of the library.
+
+For live previews while the user edits, render with `createAvatar(traitsToOptions(traits))` in the browser. It gives the same SVG as the API, with no network request for each change. Only the saved avatar needs the API URL.
+
 ### Good to know
 
 - **Don't use email addresses as seeds.** The seed is part of a public URL, so it shows up in browser history, logs and page source. Use the user ID, or a hash of the email.
