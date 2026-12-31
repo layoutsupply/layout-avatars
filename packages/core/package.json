@@ -14,11 +14,19 @@
   "files": [
     "dist",
     "LICENSE",
-    "LICENSE-ARTWORK.md"
+    "LICENSE-ARTWORK.md",
+    "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "sideEffects": false,
   "license": "MIT AND LicenseRef-Layout-Avatars-Artwork",
   "author": "Yomal Karunanayake (Layout Supply)",
+  "homepage": "https://github.com/layoutsupply/layout-avatars#readme",
+  "bugs": {
+    "url": "https://github.com/layoutsupply/layout-avatars/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/layoutsupply/layout-avatars.git",
