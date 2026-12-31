@@ -280,6 +280,11 @@ export interface AvatarEditor {
   preview(): string;
   /** The current avatar as an SVG string, drawn locally. */
   svg(): string;
+  /**
+   * The current avatar with one trait swapped, as a data URI, without changing the editor.
+   * Use it to show a picture for each choice, such as every hair style on the user's own face.
+   */
+  previewWith<K extends EditableTrait>(trait: K, value: Traits[K]): string;
   /** The API URL for the current avatar. Call it once, when the user saves. */
   url(options?: UrlOptions): string;
 }
@@ -318,6 +323,7 @@ export function createAvatarEditor(start: AvatarOptions | Traits = {}): AvatarEd
     },
     preview: () => toDataUri(draw()),
     svg: draw,
+    previewWith: (trait, value) => toDataUri(createAvatar(traitsToOptions({ ...traits, [trait]: value }))),
     url: (options) => avatarUrl(traitsToOptions(traits), options),
   };
 }

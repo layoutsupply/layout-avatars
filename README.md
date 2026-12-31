@@ -146,7 +146,54 @@ The first face in each set is the one currently chosen, so a user never loses th
 
 Browsing makes no API requests at all. Once saved, show the avatar anywhere with `https://layoutavatars.layoutsupply.com/v1/svg?seed=${user.avatarSeed}`.
 
-### Let users customise their avatar
+### Add the ready-made editor
+
+For a full editor with no UI work, add `<layout-avatar-editor>`. It shows the user's own face in every hair style, colour swatches, a Shuffle button and the three shapes. It works in any framework, or none, because it's a standard web component.
+
+![The ready-made avatar editor](docs/editor.png)
+
+```html
+<script type="module">
+  import '@layoutsupply/avatars/editor';
+</script>
+
+<layout-avatar-editor seed="usr_123"></layout-avatar-editor>
+```
+
+```js
+const editor = document.querySelector('layout-avatar-editor');
+
+// To reopen an avatar the user customised before:
+if (user.avatarTraits) editor.traits = user.avatarTraits;
+
+editor.addEventListener('save', (e) => {
+  saveProfile({ avatarTraits: e.detail.traits }); // e.detail.url is the API URL
+});
+editor.addEventListener('cancel', () => closeDialog());
+```
+
+Like the rest of the library, it draws everything in the browser: editing sends no requests to the API.
+
+| | |
+| --- | --- |
+| `seed` attribute | The avatar to start from, usually the user ID |
+| `theme="dark"` attribute | The dark theme |
+| `traits` property | Start from saved traits instead of a seed, or read the current ones |
+| `url` property | The API URL for the avatar as it is now |
+| `change` event | Fires on every edit. `e.detail.traits` |
+| `save` event | Fires when the user presses Save. `e.detail.traits` and `e.detail.url` |
+| `cancel` event | Fires when the user presses Cancel |
+
+To match your app, set any of these CSS custom properties on the element: `--lae-accent`, `--lae-on-accent`, `--lae-text`, `--lae-muted`, `--lae-surface`, `--lae-subtle`, `--lae-border`, `--lae-radius` and `--lae-font`.
+
+```css
+layout-avatar-editor { --lae-accent: #7160aa; --lae-radius: 20px; }
+```
+
+It can be imported during server rendering without errors, and it works with the keyboard: Tab moves between groups and the arrow keys between options.
+
+### Build your own editor
+
 
 Users can also start from their avatar and change single parts, such as their skin tone, hair or glasses. `createAvatarEditor()` keeps all of this in your app: every preview is drawn locally, and only `url()` points at the API, for saving the final choice.
 
@@ -186,7 +233,9 @@ Saving the traits lets you reopen the avatar for editing with `createAvatarEdito
 
 `set()` refuses values a trait doesn't accept, so a saved URL is always valid. A customised URL lists every part, so it doesn't depend on the seed and stays the same in later versions of the library.
 
-If you'd rather build your own editor, `getTraits()`, `traitsToOptions()` and `avatarUrl()` are the pieces `createAvatarEditor()` uses.
+`editor.previewWith('hair', 'curly')` draws the user's current face with one part swapped, so you can show a picture for each choice.
+
+`getTraits()`, `traitsToOptions()` and `avatarUrl()` are the pieces `createAvatarEditor()` uses, if you'd rather go lower.
 
 ### Good to know
 

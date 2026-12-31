@@ -26,7 +26,26 @@ const svg = createAvatar({ seed: user.id });
 img.src = toDataUri(createAvatar({ seed: user.id, hair: ['curly', 'long'] }));
 ```
 
-### Let users shuffle, pick and customise
+### Add the ready-made editor
+
+```html
+<script type="module">
+  import '@layoutsupply/avatars/editor';
+</script>
+
+<layout-avatar-editor seed="usr_123"></layout-avatar-editor>
+<!-- or theme="dark" -->
+```
+
+```js
+document.querySelector('layout-avatar-editor').addEventListener('save', (e) => {
+  saveProfile({ avatarTraits: e.detail.traits }); // e.detail.url is the API URL
+});
+```
+
+The user's own face in every hair style, colour swatches, Shuffle and shapes, drawn in the browser with no API requests. Works in any framework. Theme it with CSS custom properties such as `--lae-accent`.
+
+### Or build your own
 
 ```js
 import { createAvatarEditor, randomSeed } from '@layoutsupply/avatars';

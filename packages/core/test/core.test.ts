@@ -215,3 +215,21 @@ describe('API address', () => {
     expect(createAvatarEditor({ seed: 'alice' }).url().startsWith('https://layoutavatars.layoutsupply.com/v1/svg?')).toBe(true);
   });
 });
+
+describe('editor.previewWith', () => {
+  it('draws one part swapped without changing the editor', () => {
+    const editor = createAvatarEditor({ seed: 'alice' });
+    const before = editor.traits;
+    const uri = editor.previewWith('hair', 'bald');
+    expect(uri).toBe(toDataUri(createAvatar(traitsToOptions({ ...before, hair: 'bald' }))));
+    expect(editor.traits).toEqual(before);
+  });
+});
+
+describe('editor entry point', () => {
+  it('can be imported where there is no DOM, such as during server rendering', async () => {
+    expect(typeof HTMLElement).toBe('undefined');
+    const mod = await import('../src/editor.js');
+    expect(mod.TAG).toBe('layout-avatar-editor');
+  });
+});
