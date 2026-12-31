@@ -50,4 +50,4 @@ If you break these terms, your permission to use the Artwork and Avatars ends au
 
 ## Questions
 
-For permission to use the Artwork in other ways, contact Layout Supply.
+For permission to use the Artwork in other ways, email hello@layoutsupply.com.
