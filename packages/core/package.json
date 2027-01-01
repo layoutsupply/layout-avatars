@@ -1,6 +1,6 @@
 {
   "name": "@layoutsupply/avatars",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Layout Avatars: seeded SVG avatars by Layout Supply, with a ready-made editor",
   "type": "module",
   "main": "./dist/index.js",
