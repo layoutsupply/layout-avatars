@@ -68,7 +68,7 @@ Layout Avatars is free. If it's useful to you, you can [buy me a coffee on Ko-fi
 ## Licence
 
 - **Code:** MIT. See [LICENSE](LICENSE).
-- **Artwork:** generated avatars are free to use in your apps, including commercially, and credit is optional. The illustrations themselves may not be extracted, redistributed, sold, modified, used for another avatar generator or used to train AI. See [LICENSE-ARTWORK.md](LICENSE-ARTWORK.md).
+- **Artwork:** generated avatars are free to use in your apps and as placeholder profile pictures in design files, including commercially, and credit is optional. The illustrations themselves may not be extracted, redistributed, sold, modified, used for another avatar generator or used to train AI. See [LICENSE-ARTWORK.md](LICENSE-ARTWORK.md).
 
 Suggested credit: "Avatars by Layout Avatars from Layout Supply".
 
