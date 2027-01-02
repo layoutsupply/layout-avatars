@@ -61,7 +61,8 @@ export const schema = {
 /** FNV-1a hash of a string. */
 export function hash(str: string): number {
   let h = 2166136261;
-  for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  // codePointAt reads a whole emoji. charCodeAt would read only its first half, which many emoji share.
+  for (const c of str) h = Math.imul(h ^ c.codePointAt(0)!, 16777619);
   return h >>> 0;
 }
 
@@ -79,9 +80,15 @@ function prng(seed: number): () => number {
 
 const HEX = /^[0-9a-f]{6}$/i;
 
+/** Writes a value the one way it's stored: no '#', hex in capitals, 'transparent' in lower case. */
+const clean = (value: string) => {
+  const v = value.replace(/^#/, '');
+  return HEX.test(v) ? v.toUpperCase() : /^transparent$/i.test(v) ? 'transparent' : v;
+};
+
 /** True for a value the option accepts: a listed name, or for colours any 6-digit hex. */
 export function isValid(option: keyof typeof schema, value: string): boolean {
-  const v = value.replace(/^#/, '');
+  const v = clean(value);
   if (option.endsWith('Color')) return HEX.test(v) || (option === 'backgroundColor' && v === 'transparent');
   return (schema[option] as readonly string[]).includes(v);
 }
@@ -91,9 +98,8 @@ type OneOrMany = string | string[];
 
 const norm = (list: OneOrMany | undefined, option?: keyof typeof schema) =>
   (list == null ? undefined : Array.isArray(list) ? list : [list])
-    ?.map((v) => String(v).trim().replace(/^#/, ''))
-    .filter((v) => v && (!option || isValid(option, v)))
-    .map((v) => (HEX.test(v) ? v.toUpperCase() : v));
+    ?.map((v) => clean(String(v).trim()))
+    .filter((v) => v && (!option || isValid(option, v)));
 
 /**
  * Works out which parts and colours a seed picks.
@@ -129,7 +135,7 @@ export function getTraits(options: AvatarOptions = {}): Traits {
     backgroundColor,
     facialHair: facialRoll < facialChance ? facialHair : null,
     accessories: accessoryRoll < accessoryChance ? accessory : null,
-    shape: options.shape && options.shape in shapes ? options.shape : 'circle',
+    shape: options.shape && schema.shape.includes(options.shape) ? options.shape : 'circle',
   };
 }
 
@@ -145,6 +151,9 @@ function darken(hex: string): string {
 const path = (d: string | undefined, fill: string, evenOdd?: unknown) =>
   d ? `<path d="${d}" fill="${fill}"${evenOdd ? ' fill-rule="evenodd"' : ''}/>` : '';
 
+/** The shirt has a square bottom. The circle leaves that piece out, as it's the only part of any avatar that crosses the edge. */
+const roundShirt = base.shirt.slice(0, base.shirt.indexOf('Z') + 1);
+
 /** The 12 layers of an avatar, bottom first. Empty strings are layers this avatar doesn't use. */
 export function getLayers(t: Traits): Array<[name: string, svg: string]> {
   const h = HAIR[t.hair] ?? {};
@@ -153,13 +162,14 @@ export function getLayers(t: Traits): Array<[name: string, svg: string]> {
   const f = t.facialHair ? FACIAL_HAIR[t.facialHair] : undefined;
   const a = t.accessories ? ACCESSORIES[t.accessories] : undefined;
   const shade = `#${skin[1]}`;
+  const rx = shapes[t.shape] ? ` rx="${shapes[t.shape]}"` : '';
   // Styles with only back hair use the face with the hairline cut out, so the hair shows on the forehead.
   const face = h.b && !h.f ? base.cut : base.round;
 
   return [
-    ['background', t.backgroundColor === 'transparent' ? '' : `<rect width="1000" height="1000" fill="#${t.backgroundColor}"/>`],
+    ['background', t.backgroundColor === 'transparent' ? '' : `<rect width="1000" height="1000"${rx} fill="#${t.backgroundColor}"/>`],
     ['hairBack', path(h.b, hc)],
-    ['clothing', path(base.shirt, `#${t.clothingColor}`)],
+    ['clothing', path(t.shape === 'circle' ? roundShirt : base.shirt, `#${t.clothingColor}`)],
     ['neckAndEars',
       path(base.neck, shade) +
       `<circle cx="309" cy="540" r="70" fill="${shade}"/><circle cx="691" cy="540" r="70" fill="${shade}"/>` +
@@ -217,15 +227,10 @@ export function randomSeed(length = 12): string {
 /** Returns the avatar as an SVG string. */
 export function createAvatar(options: AvatarOptions = {}): string {
   const t = getTraits(options);
-  const id = `la${hash(JSON.stringify(t)).toString(36)}`;
-  const rx = shapes[t.shape];
   const size = options.size ? ` width="${Math.round(options.size)}" height="${Math.round(options.size)}"` : '';
   const body = getLayers(t).map((l) => l[1]).join('');
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"${size}>` +
-    `<defs><clipPath id="${id}"><rect width="1000" height="1000" rx="${rx}"/></clipPath></defs>` +
-    `<g clip-path="url(#${id})">${body}</g></svg>`
-  );
+  // No ids, such as for a clip path: they would clash when an app puts the same avatar in a page twice.
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000"${size}>${body}</svg>`;
 }
 
 /** Turns an SVG string into a data URI for an <img> tag, so it shows without any network request. */
@@ -279,8 +284,7 @@ export function createAvatarEditor(start: AvatarOptions | Traits = {}): AvatarEd
           ? trait === 'facialHair' || trait === 'accessories'
           : typeof value === 'string' && isValid(trait, value);
       if (!ok) throw new Error(`Unknown ${trait}: ${String(value)}`);
-      const v = typeof value === 'string' && trait.endsWith('Color') ? value.replace(/^#/, '').toUpperCase() : value;
-      traits = { ...traits, [trait]: v };
+      traits = { ...traits, [trait]: typeof value === 'string' ? clean(value) : value };
     },
     shuffle() {
       traits = { ...getTraits({ seed: randomSeed() }), shape: traits.shape };

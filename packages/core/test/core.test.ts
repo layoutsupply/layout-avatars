@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAvatar, createAvatarEditor, getLayers, getTraits, isValid, randomSeed, schema, toDataUri, traitsToOptions } from '../src/index.js';
+import { createAvatar, createAvatarEditor, getLayers, getTraits, hash, isValid, randomSeed, schema, toDataUri, traitsToOptions } from '../src/index.js';
 
 describe('createAvatar', () => {
   it('returns the same SVG for the same seed', () => {
@@ -18,13 +18,51 @@ describe('createAvatar', () => {
   });
 
   it('keeps known seeds stable across releases', () => {
-    // If this fails, existing avatar URLs would change. Only update it for a new major version.
+    // If this fails, avatars people already have would change. Only update it for a new major version,
+    // or if the SVG is written differently but draws the same picture.
     expect(getTraits({ seed: 'alice' })).toMatchSnapshot();
     expect(createAvatar({ seed: 'alice' })).toMatchSnapshot();
   });
 });
 
+describe('seeds with emoji', () => {
+  it('tells emoji apart', () => {
+    const svgs = new Set(['😀', '😁', '🚀', '🎉'].map((seed) => createAvatar({ seed })));
+    expect(svgs.size).toBe(4);
+  });
+
+  it('keeps the hash of every other seed', () => {
+    expect(hash('alice')).toBe(2267157479);
+    expect(hash('දිලිනි Zoë 陈伟')).toBe(2482588937);
+  });
+});
+
+describe('SVG in a page', () => {
+  it('has no ids, so the same avatar can appear twice', () => {
+    for (const shape of schema.shape) expect(createAvatar({ seed: 'x', shape })).not.toMatch(/\bid=|url\(/);
+  });
+
+  it('draws each shape', () => {
+    expect(createAvatar({ seed: 'x' })).toContain('<rect width="1000" height="1000" rx="500"');
+    expect(createAvatar({ seed: 'x', shape: 'rounded' })).toContain('<rect width="1000" height="1000" rx="160"');
+    expect(createAvatar({ seed: 'x', shape: 'square' })).not.toContain('rx=');
+    // The shirt's square bottom would stick out of a circle.
+    expect(createAvatar({ seed: 'x' })).not.toContain('V1000H259');
+    expect(createAvatar({ seed: 'x', shape: 'rounded' })).toContain('V1000H259');
+  });
+});
+
 describe('getTraits', () => {
+  it('refuses shape names inherited from Object', () => {
+    for (const shape of ['constructor', 'toString', '__proto__'])
+      expect(getTraits({ seed: 'x', shape: shape as 'circle' }).shape).toBe('circle');
+  });
+
+  it('reads TRANSPARENT, which versions before 0.4.0 saved', () => {
+    const saved = { ...getTraits({ seed: 'x' }), backgroundColor: 'TRANSPARENT' };
+    expect(getTraits(traitsToOptions(saved)).backgroundColor).toBe('transparent');
+  });
+
   it('uses the given options', () => {
     const t = getTraits({ seed: 'x', hair: ['updo'], hairColor: ['#ff0000'], shape: 'square' });
     expect(t.hair).toBe('updo');
@@ -152,6 +190,16 @@ describe('createAvatarEditor', () => {
     editor.set('hairColor', '#ff0000');
     editor.set('accessories', null);
     expect(editor.traits).toEqual({ ...before, hair: 'bald', hairColor: 'FF0000', accessories: null });
+  });
+
+  it('takes every listed value as it is', () => {
+    for (const [trait, values] of Object.entries(schema))
+      for (const value of values) {
+        const editor = createAvatarEditor({ seed: 'alice' });
+        editor.set(trait as 'hair', value);
+        expect(editor.traits[trait as 'hair']).toBe(value);
+        expect(getTraits(traitsToOptions(editor.traits))).toEqual(editor.traits);
+      }
   });
 
   it('refuses values a trait does not accept', () => {

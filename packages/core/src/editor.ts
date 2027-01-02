@@ -162,6 +162,12 @@ export class LayoutAvatarEditor extends Base {
   }
 
   connectedCallback() {
+    // If the app set traits before this file loaded, the value sits on the element and hides the setter.
+    if (Object.hasOwn(this, 'traits')) {
+      const early = this.traits;
+      Reflect.deleteProperty(this, 'traits');
+      if (early) this.traits = early;
+    }
     this.ensure();
     this.render();
   }
@@ -194,9 +200,9 @@ export class LayoutAvatarEditor extends Base {
     this.dispatchEvent(new CustomEvent<AvatarEditorChangeDetail>('change', { detail: { traits: this.ensure().traits } }));
   }
 
-  private radio(checked: boolean) {
+  private radio(checked: boolean, tabbable = checked) {
     // Only the chosen option is in the tab order; arrow keys move within the group.
-    return `role="radio" aria-checked="${checked}" tabindex="${checked ? 0 : -1}"`;
+    return `role="radio" aria-checked="${checked}" tabindex="${tabbable ? 0 : -1}"`;
   }
 
   private pictures(trait: EditableTrait, withNone: boolean, zoom: boolean): string {
@@ -220,8 +226,9 @@ export class LayoutAvatarEditor extends Base {
     const start = isCustom ? current : values.find((v) => v !== 'transparent') ?? 'FFFFFF';
     return `<div class="swatches" role="radiogroup" aria-label="${nice(trait)}">${values
       .map(
-        (v) => `
-      <button class="swatch ${v === 'transparent' ? 'transparent' : ''}" ${this.radio(v === current)}
+        // With a custom colour no swatch is chosen, so the first one keeps the group reachable with Tab.
+        (v, i) => `
+      <button class="swatch ${v === 'transparent' ? 'transparent' : ''}" ${this.radio(v === current, v === current || (isCustom && i === 0))}
         aria-label="${v === 'transparent' ? 'Transparent' : `#${v}`}" title="${v === 'transparent' ? 'Transparent' : `#${v}`}"
         data-trait="${trait}" data-value="${v}" style="${v === 'transparent' ? '' : `background:#${v}`}"></button>`,
       )

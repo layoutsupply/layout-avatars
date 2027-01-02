@@ -112,6 +112,32 @@ describe('<layout-avatar-editor>', () => {
     expect($(el, '[data-trait=hair][data-value=spiky]').getAttribute('aria-checked')).toBe('true');
   });
 
+  it('uses traits set before the element was defined', () => {
+    const saved = { ...getTraits({ seed: 'bob' }), hair: 'spiky', hairColor: '12AB34' };
+    const el = document.createElement('layout-avatar-editor');
+    // What an app's assignment leaves behind when the editor loads later.
+    Object.defineProperty(el, 'traits', { value: saved, writable: true, configurable: true, enumerable: true });
+    document.body.append(el);
+    expect(Object.hasOwn(el, 'traits')).toBe(false);
+    expect(el.traits).toEqual(saved);
+    expect($(el, '[data-trait=hair][data-value=spiky]').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('sets a transparent background', () => {
+    const el = mount();
+    click(el, '[data-section=background]');
+    click(el, '[data-trait=backgroundColor][data-value=transparent]');
+    expect(el.traits.backgroundColor).toBe('transparent');
+    expect($(el, '[data-value=transparent]').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('keeps the swatches reachable with Tab when the colour is custom', () => {
+    const el = mount();
+    el.traits = { ...el.traits, hairColor: '12AB34' };
+    expect($$(el, '[data-trait=hairColor][tabindex="0"]')).toHaveLength(1);
+    expect($$(el, '[data-trait=hairColor][aria-checked=true]')).toHaveLength(0);
+  });
+
   it('starts again when the seed attribute changes', () => {
     const el = mount();
     el.setAttribute('seed', 'carol');
